@@ -1,4 +1,5 @@
 https://www.zeldadungeon.net/echoes-of-wisdom-walkthrough-guide/
+https://modthesims.info/wiki.php?title=Content_List:Legend_of_Zelda
 
 https://github.com/TMHSDigital/DeepSeek-Wrapper/blob/main/docs/deepseek-docs.md
 npm install openai
