@@ -1,0 +1,13 @@
+.env
+/nbtc_two_factor_centralize_backend/.env
+/nbtc_two_factor_centralize_frontend/.env
+/nbtc_two_factor_centralize_database_production/.env
+*/node_modules/
+*/package-lock.json
+*/dist/
+/backend-logs/
+/temp_files/
+/real_env_files_temp/
+/backups/
+*/logs/
+/known_web_credentials_responsible/
