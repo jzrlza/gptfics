@@ -1,5 +1,10 @@
 https://www.zeldadungeon.net/echoes-of-wisdom-walkthrough-guide/
 https://modthesims.info/wiki.php?title=Content_List:Legend_of_Zelda
 
+https://www.ign.com/wikis/the-legend-of-zelda-echoes-of-wisdom/One_Soldier_Too_Many_Walkthrough
+https://www.ign.com/wikis/the-legend-of-zelda-echoes-of-wisdom/Runaway_Horse_Walkthrough
+https://www.ign.com/wikis/the-legend-of-zelda-echoes-of-wisdom/Impa%27s_Gift_Walkthrough
+https://www.ign.com/wikis/the-legend-of-zelda-echoes-of-wisdom/From_the_Heart_Walkthrough
+
 https://github.com/TMHSDigital/DeepSeek-Wrapper/blob/main/docs/deepseek-docs.md
 npm install openai
