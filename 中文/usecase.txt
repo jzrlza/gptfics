@@ -43,3 +43,5 @@ ranged pointer
 那 nà
 unknown pointer
 哪 nǎ
+direction connector
+的 de  --> [Reference place] + 的 + location word
