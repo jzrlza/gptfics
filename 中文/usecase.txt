@@ -37,3 +37,7 @@ fill ... with places :
 
 Answering places!!
 
+melee pointer
+这 zhè
+ranged pointer
+那 nà
