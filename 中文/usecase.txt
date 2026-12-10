@@ -45,3 +45,32 @@ unknown pointer
 哪 nǎ
 direction connector
 的 de  --> [Reference place] + 的 + location word
+
+
+这里		zhèlǐ	here	formal/neutral “here”
+这儿		zhèr	here	colloquial
+这边		zhèbiān	this side / over here	often in directions
+那里		nàlǐ	there	formal/neutral “there”
+那儿		nàr	there	colloquial
+那边		nàbiān	that side / over there	often in directions
+这个		zhège	this + measure/noun	“this [thing/place/address]”
+那个		nàge	that + measure/noun	“that [thing/place/address]”
+这里/那里	zhèlǐ / nàlǐ	here / there	location
+这边/那边	zhèbiān / nàbiān	this side / that side	direction/location
+
+
+directions 3d
+前面		qiánmiàn		front / ahead
+后面		hòumiàn			behind / back
+左边		zuǒbiān			left side
+右边		yòubiān			right side
+旁边		pángbiān		beside
+对面		duìmiàn			opposite
+里面		lǐmiàn			inside
+外面		wàimiàn			outside
+楼上		lóushàng		upstairs
+楼下		lóuxià			downstairs
+附近		fùjìn			nearby
+路口		lùkǒu			intersection
+路边		lùbiān			roadside
+门口		ménkǒu			entrance/doorway
