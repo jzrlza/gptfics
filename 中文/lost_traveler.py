@@ -30,6 +30,9 @@ MAP_H = GRID * CELL
 REST_RECOVER  = 50    # << buffed (餐厅)
 HOTEL_RECOVER = 150   # << buffed (酒店)
 
+# arctan(1/2) ≈ 26.565° — the same boundary as "dominant >= 2 * minor".
+CUTOFF_ANGLE = math.atan(0.5)      # ≈ 0.46365 rad
+
 LANDMARK_DEFS = [
     ("酒店",   "jiǔdiàn",    "Hotel",         "#e74c3c"),
     ("火车站", "huǒchēzhàn", "Train Station", "#f39c12"),
@@ -81,14 +84,13 @@ def fov_cells(pos, r=FOV_R):
                 yield (nx, ny)
 
 def cardinal_cn(dx, dy):
-    """Coarse direction, human-natural.
+    """Coarse direction. Returns:
+       "" for the same cell,
+       "北" / "南" / "东" / "西" for a single axis,
+       "东北" / "西北" / "东南" / "西南" for a diagonal.
 
-    Returns "" (same cell), "北" / "南" / "东" / "西" (single axis),
-    or "东北" / "西北" / "东南" / "西南" (diagonal).
-
-    Collapse to a single axis when one axis dominates (>=2×) the other,
-    or when the minor axis is zero. Otherwise use a diagonal.
-    This makes (5,5) -> 东北, (5,2) -> 东, (10,3) -> 东, (5,4) -> 东北.
+    The decision uses the angle θ between the dominant axis and the
+    target direction. If θ <= atan(0.5) ≈ 26.565°, collapse to that axis.
     """
     ax, ay = abs(dx), abs(dy)
     if ax == 0 and ay == 0:
@@ -97,13 +99,17 @@ def cardinal_cn(dx, dy):
     dominant = max(ax, ay)
     minor    = min(ax, ay)
 
-    # One axis is negligible or clearly dominates → single-axis hint.
-    if minor == 0 or dominant >= 2 * minor:
+    # θ ∈ [0, 45°] — angle away from the dominant axis.
+    # atan2 handles minor == 0 cleanly (returns 0 rad, no division).
+    theta = math.atan2(minor, dominant)
+
+    if theta <= CUTOFF_ANGLE:
+        # Within ~27° of an axis → single-axis hint.
         if ax >= ay:
             return "东" if dx > 0 else "西"
         return "北" if dy > 0 else "南"
 
-    # Both axes comparable → genuine diagonal.
+    # Genuinely off both axes → diagonal hint.
     parts = []
     if dx > 0: parts.append("东")
     elif dx < 0: parts.append("西")
