@@ -81,12 +81,35 @@ def fov_cells(pos, r=FOV_R):
                 yield (nx, ny)
 
 def cardinal_cn(dx, dy):
+    """Coarse direction, human-natural.
+
+    Returns "" (same cell), "北" / "南" / "东" / "西" (single axis),
+    or "东北" / "西北" / "东南" / "西南" (diagonal).
+
+    Collapse to a single axis when one axis dominates (>=2×) the other,
+    or when the minor axis is zero. Otherwise use a diagonal.
+    This makes (5,5) -> 东北, (5,2) -> 东, (10,3) -> 东, (5,4) -> 东北.
+    """
+    ax, ay = abs(dx), abs(dy)
+    if ax == 0 and ay == 0:
+        return ""
+
+    dominant = max(ax, ay)
+    minor    = min(ax, ay)
+
+    # One axis is negligible or clearly dominates → single-axis hint.
+    if minor == 0 or dominant >= 2 * minor:
+        if ax >= ay:
+            return "东" if dx > 0 else "西"
+        return "北" if dy > 0 else "南"
+
+    # Both axes comparable → genuine diagonal.
     parts = []
     if dx > 0: parts.append("东")
     elif dx < 0: parts.append("西")
     if dy > 0: parts.append("北")
     elif dy < 0: parts.append("南")
-    return "".join(parts) or ""
+    return "".join(parts)
 
 def to_screen(gx, gy):
     return (MARGIN + gx * CELL + CELL/2,
