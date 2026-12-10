@@ -41,3 +41,5 @@ melee pointer
 这 zhè
 ranged pointer
 那 nà
+unknown pointer
+哪 nǎ
