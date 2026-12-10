@@ -1,0 +1,36 @@
+init
+你好 nǐ hǎo
+
+gratitude
+谢谢 xièxie
+
+beg
+请 qǐng
+请问… qǐngwèn…
+请写下来 qǐng xiě xiàlái (force write)
+
+apologize
+对不起 duìbuqǐ
+
+boolean
+是 shì
+不是 bú shì
+
+defensive that i dont speak chinese natively
+我不会中文 wǒ bú huì zhōngwén
+我不懂 wǒ bù dǒng (understand error)
+
+filter wether the local speaks english
+你懂英语吗？ nǐ dǒng yīngyǔ ma?
+
+
+
+
+
+Asking for places???
+
+....在哪里?  ==> zài nǎr? ==> Where is...?
+
+fill ... with places :
+洗手间 ==> xǐshǒujiān ==> toilet (result in 洗手间在哪里? => xǐshǒujiānzàinǎr? => Where is the toilet?)
+机场 ==> jīchǎng ==> airport (result in 机场在哪里? => jīchǎngzàinǎr? => Where is the airport?)
