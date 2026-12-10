@@ -1,0 +1,561 @@
+#!/usr/bin/env python3
+"""
+迷路旅行者 v4 — Lost Traveler.
+
+- FOV: 5×5 radius-2 square around the player (radius 2).
+- Max stamina 200. 酒店 +150, 餐厅 +50 (once per round each).
+- Arrow keys only (no letters → Ctrl+C never moves you).
+- Asking logs your Chinese question first: 你:请问,博物馆在哪里?
+- Every text widget is selectable for copy → paste into translator.
+
+Requires Python 3 (tkinter built-in).
+"""
+
+import tkinter as tk
+from tkinter import font as tkfont
+from collections import deque
+import random
+import math
+
+GRID    = 60
+CELL    = 10
+MARGIN  = 30
+STAMINA = 200       # << buffed
+FOV_R   = 2         # << buffed (5×5)
+N_LM    = 9
+N_OBS   = 3
+MAP_W = GRID * CELL
+MAP_H = GRID * CELL
+
+REST_RECOVER  = 50    # << buffed (餐厅)
+HOTEL_RECOVER = 150   # << buffed (酒店)
+
+LANDMARK_DEFS = [
+    ("酒店",   "jiǔdiàn",    "Hotel",         "#e74c3c"),
+    ("火车站", "huǒchēzhàn", "Train Station", "#f39c12"),
+    ("医院",   "yīyuàn",     "Hospital",      "#16a085"),
+    ("银行",   "yínháng",    "Bank",          "#2980b9"),
+    ("洗手间", "xǐshǒujiān", "Toilet",        "#8e44ad"),
+    ("地铁站", "dìtiězhàn",  "Subway",        "#d35400"),
+    ("超市",   "chāoshì",    "Supermarket",   "#27ae60"),
+    ("餐厅",   "cāntīng",    "Restaurant",    "#c0392b"),
+    ("机场",   "jīchǎng",    "Airport",       "#34495e"),
+]
+
+DESTINATIONS = [
+    ("朋友家",   "péngyou jiā",    "Friend's House"),
+    ("会议中心", "huìyì zhōngxīn", "Conference Center"),
+    ("博物馆",   "bówùguǎn",       "Museum"),
+    ("公司",     "gōngsī",         "Company Office"),
+    ("同学家",   "tóngxué jiā",    "Classmate's House"),
+    ("图书馆",   "túshūguǎn",      "Library"),
+    ("公园",     "gōngyuán",       "Park"),
+    ("学校",     "xuéxiào",        "School"),
+]
+
+NEIGHBORS = [(0,1),(0,-1),(1,0),(-1,0),(1,1),(1,-1),(-1,1),(-1,-1)]
+
+DIRS = {
+    "up":       ("↑ 前",  "qián",      0,  1),
+    "down":     ("↓ 后",  "hòu",       0, -1),
+    "left":     ("← 左",  "zuǒ",      -1,  0),
+    "right":    ("→ 右",  "yòu",       1,  0),
+    "up-left":  ("↖ 左上", "zuǒshàng", -1,  1),
+    "up-right": ("↗ 右上", "yòushàng",  1,  1),
+    "dn-left":  ("↙ 左下", "zuǒxià",   -1, -1),
+    "dn-right": ("↘ 右下", "yòuxià",    1, -1),
+}
+
+
+# ---------------- helpers ----------------
+def chebyshev(a, b):
+    return max(abs(a[0]-b[0]), abs(a[1]-b[1]))
+
+def fov_cells(pos, r=FOV_R):
+    """5×5 square (radius 2) — every cell within Chebyshev distance 2."""
+    x, y = pos
+    for dx in range(-r, r+1):
+        for dy in range(-r, r+1):
+            nx, ny = x+dx, y+dy
+            if 0 <= nx < GRID and 0 <= ny < GRID:
+                yield (nx, ny)
+
+def cardinal_cn(dx, dy):
+    parts = []
+    if dx > 0: parts.append("东")
+    elif dx < 0: parts.append("西")
+    if dy > 0: parts.append("北")
+    elif dy < 0: parts.append("南")
+    return "".join(parts) or ""
+
+def to_screen(gx, gy):
+    return (MARGIN + gx * CELL + CELL/2,
+            MARGIN + (GRID - 1 - gy) * CELL + CELL/2)
+
+def bfs_from(start, obstacles):
+    blocked = set(obstacles)
+    dist = {start: 0}
+    q = deque([start])
+    while q:
+        cur = q.popleft()
+        for dx, dy in NEIGHBORS:
+            nxt = (cur[0]+dx, cur[1]+dy)
+            if (0 <= nxt[0] < GRID and 0 <= nxt[1] < GRID
+                    and nxt not in blocked and nxt not in dist):
+                dist[nxt] = dist[cur] + 1
+                q.append(nxt)
+    return dist
+
+def generate_world():
+    all_cells = [(x, y) for x in range(GRID) for y in range(GRID)]
+    for _ in range(500):
+        player = random.choice(all_cells)
+        lm_cells = random.sample([c for c in all_cells if c != player], N_LM)
+        used = {player, *lm_cells}
+        obs_pool = [c for c in all_cells if c not in used]
+        obs_cells = random.sample(obs_pool, N_OBS)
+        dist = bfs_from(player, obs_cells)
+        used_all = used | set(obs_cells)
+        candidates = [c for c, d in dist.items()
+                      if 5 <= d <= 30 and c not in used_all]
+        if not candidates:
+            continue
+        destination = random.choice(candidates)
+        return {
+            "player": player,
+            "landmarks": dict(zip([lm[0] for lm in LANDMARK_DEFS], lm_cells)),
+            "obstacles": set(obs_cells),
+            "destination": destination,
+        }
+    raise RuntimeError("Could not generate world")
+
+def make_local_hint(dest, lm_pos, lm_name):
+    dx = dest[0] - lm_pos[0]
+    dy = dest[1] - lm_pos[1]
+    cardinal = cardinal_cn(dx, dy)
+    dist = max(abs(dx), abs(dy))
+
+    if dist <= 2:
+        dist_phrases = ["就在旁边", "隔壁就是", "正对着"]
+    elif dist <= 6:
+        dist_phrases = ["很近", "不太远", "一会儿就到"]
+    elif dist <= 12:
+        dist_phrases = ["走几分钟", "有一小段路", "不算太远"]
+    elif dist <= 20:
+        dist_phrases = ["走一段路", "有点距离", "得走一会儿"]
+    else:
+        dist_phrases = ["有点远", "挺远的", "要走一阵子"]
+    dist_phrase = random.choice(dist_phrases)
+
+    if not cardinal:
+        templates = [
+            f"{lm_name}那儿,{dist_phrase}。",
+            f"就在{lm_name}那里,{dist_phrase}。",
+        ]
+    else:
+        templates = [
+            f"哦,{lm_name}{cardinal}边,{dist_phrase}。",
+            f"{lm_name}那边,往{cardinal}走,{dist_phrase}。",
+            f"从{lm_name}往{cardinal},{dist_phrase}就到了。",
+            f"你到{lm_name}再往{cardinal}走,{dist_phrase}。",
+            f"{lm_name}{cardinal}方向,{dist_phrase}。",
+        ]
+    return random.choice(templates)
+
+
+def make_selectable(parent, text="", font=None, bg="white", fg="black",
+                    multiline=False, height=1, width=None):
+    if multiline:
+        w = tk.Text(parent, font=font, bg=bg, fg=fg, bd=0,
+                    highlightthickness=0, wrap="word",
+                    height=height, cursor="xterm",
+                    insertwidth=0, takefocus=1)
+        if width is not None:
+            w.config(width=width)
+        w.insert("1.0", text)
+        w.config(state="disabled")
+    else:
+        w = tk.Entry(parent, font=font, bg=bg, fg=fg, bd=0,
+                     highlightthickness=0, readonlybackground=bg,
+                     cursor="xterm", takefocus=1)
+        w.insert(0, text)
+        w.config(state="readonly")
+    return w
+
+
+def update_selectable(w, text):
+    w.config(state="normal")
+    w.delete(0, "end")
+    w.insert(0, text)
+    w.config(state="readonly")
+
+
+# ---------------- app ----------------
+class App:
+    def __init__(self, root):
+        self.root = root
+        root.title("迷路旅行者 · Lost Traveler")
+        root.configure(bg="#f0f0f0")
+        root.resizable(False, False)
+
+        self.f_lg  = tkfont.Font(family="Arial", size=13, weight="bold")
+        self.f_sm  = tkfont.Font(family="Arial", size=9)
+        self.f_xs  = tkfont.Font(family="Arial", size=8)
+        self.f_q   = tkfont.Font(family="Arial", size=11, weight="bold")
+        self.f_btn = tkfont.Font(family="Arial", size=9, weight="bold")
+
+        canvas_w = MAP_W + 2*MARGIN
+        canvas_h = MAP_H + 2*MARGIN
+        self.canvas = tk.Canvas(root, width=canvas_w, height=canvas_h,
+                                bg="white", highlightthickness=1,
+                                highlightbackground="#aaa", takefocus=1)
+        self.canvas.grid(row=0, column=0, padx=(8, 4), pady=8)
+
+        self.panel = tk.Frame(root, bg="#f0f0f0", width=400, height=canvas_h)
+        self.panel.grid(row=0, column=1, sticky="ns", padx=(0, 8), pady=8)
+        self.panel.grid_propagate(False)
+
+        self._build_panel()
+        root.bind("<Key>", self.on_key)
+        self.new_game()
+        self.canvas.focus_set()
+
+    # ---------------- panel ----------------
+    def _build_panel(self):
+        p = self.panel
+        tk.Label(p, text="迷路旅行者", font=self.f_lg, bg="#f0f0f0").pack()
+
+        tf = tk.Frame(p, bg="#fff8e1", relief="solid", bd=1)
+        tf.pack(fill="x", pady=4)
+        tk.Label(tf, text="目标 Target", font=self.f_xs,
+                 bg="#fff8e1", fg="#888").pack(anchor="w", padx=6, pady=(3, 0))
+        self.target_entry = make_selectable(
+            tf, "", font=self.f_q, bg="#fff8e1", fg="#000")
+        self.target_entry.pack(fill="x", padx=6, pady=(0, 4))
+
+        sf = tk.Frame(p, bg="#f0f0f0")
+        sf.pack(fill="x", pady=(2, 0))
+        self.stamina_var = tk.StringVar(value="")
+        self.stamina_entry = tk.Entry(
+            sf, textvariable=self.stamina_var, font=self.f_sm,
+            bg="#f0f0f0", readonlybackground="#f0f0f0", fg="#222",
+            bd=0, highlightthickness=0, state="readonly",
+            cursor="xterm", takefocus=1)
+        self.stamina_entry.pack(side="left", fill="x", expand=True)
+        self.round_var = tk.StringVar(value="")
+        self.round_entry = tk.Entry(
+            sf, textvariable=self.round_var, font=self.f_sm,
+            bg="#f0f0f0", readonlybackground="#f0f0f0", fg="#666",
+            bd=0, highlightthickness=0, state="readonly",
+            cursor="xterm", takefocus=1, width=10, justify="right")
+        self.round_entry.pack(side="right")
+
+        self.stamina_canvas = tk.Canvas(p, width=380, height=8,
+                                        bg="#dddddd", highlightthickness=0)
+        self.stamina_canvas.pack(fill="x", pady=(2, 4))
+
+        tk.Button(p, text="问路  wènlù  —  ask a local",
+                  font=self.f_btn, bg="#f39c12", fg="white",
+                  activebackground="#e67e22", activeforeground="white",
+                  command=self.ask).pack(fill="x", pady=2)
+
+        lmf = tk.Frame(p, bg="#f0f0f0")
+        lmf.pack(fill="x", pady=3)
+        tk.Label(lmf, text="已知地点 Known landmarks (x, y)",
+                 font=self.f_xs, bg="#f0f0f0", fg="#666"
+                 ).grid(row=0, column=0, columnspan=6, sticky="w", pady=(0, 2))
+        self.lm_entries = {}
+        for i, (cn, py, en, color) in enumerate(LANDMARK_DEFS):
+            r, c = i // 3 + 1, (i % 3) * 2
+            tk.Canvas(lmf, width=10, height=10, bg=color,
+                      highlightthickness=0).grid(
+                          row=r, column=c, padx=(2, 1), pady=1, sticky="w")
+            e = make_selectable(lmf, f"{cn} ?", font=self.f_xs, bg="#f0f0f0")
+            e.grid(row=r, column=c+1, padx=(0, 4), sticky="w")
+            self.lm_entries[cn] = e
+
+        note = make_selectable(lmf,
+                               "餐厅 +50 / 酒店 +150 体力 (每回合一次)",
+                               font=self.f_xs, bg="#f0f0f0", fg="#888")
+        note.grid(row=4, column=0, columnspan=6, sticky="w", pady=(3, 0))
+
+        lf = tk.Frame(p, bg="white", relief="solid", bd=1)
+        lf.pack(fill="both", expand=True, pady=4)
+        self.log_widget = tk.Text(lf, wrap="word", height=7, font=self.f_sm,
+                                  bg="white", bd=0, padx=6, pady=4,
+                                  state="disabled", cursor="xterm",
+                                  takefocus=1, insertwidth=0)
+        self.log_widget.pack(fill="both", expand=True)
+        self.log_widget.tag_config("sys",   foreground="#888", font=self.f_xs)
+        self.log_widget.tag_config("me",    foreground="#8e44ad")
+        self.log_widget.tag_config("local", foreground="#1f6feb")
+        self.log_widget.tag_config("win",   foreground="#27ae60")
+        self.log_widget.tag_config("err",   foreground="#c0392b")
+
+        tk.Button(p, text="复制记录 Copy log → clipboard",
+                  font=self.f_xs, command=self.copy_log
+                  ).pack(fill="x", pady=(0, 3))
+
+        mf = tk.Frame(p, bg="#f0f0f0")
+        mf.pack(fill="x", pady=2)
+        for i in range(3):
+            mf.rowconfigure(i, weight=1, uniform="r")
+            mf.columnconfigure(i, weight=1, uniform="c")
+        layout = [
+            ("up-left", 0, 0), ("up", 0, 1), ("up-right", 0, 2),
+            ("left",    1, 0), (None, 1, 1), ("right",    1, 2),
+            ("dn-left", 2, 0), ("down", 2, 1), ("dn-right", 2, 2),
+        ]
+        for key, r, c in layout:
+            if key is None:
+                tk.Label(mf, text="你\nYOU", font=self.f_xs, bg="#f1c40f",
+                         relief="ridge", bd=1
+                         ).grid(row=r, column=c, padx=1, pady=1, sticky="nsew")
+            else:
+                text, py, dx, dy = DIRS[key]
+                tk.Button(mf, text=f"{text}\n{py}", font=self.f_xs,
+                          bg="#3498db", fg="white", relief="raised", bd=1,
+                          command=lambda k=key: self.move(k)
+                          ).grid(row=r, column=c, padx=1, pady=1, sticky="nsew")
+
+        tk.Button(p, text="重新开始 Restart",
+                  font=self.f_sm, command=self.new_game
+                  ).pack(fill="x", pady=(3, 0))
+
+    # ---------------- game ----------------
+    def new_game(self):
+        world = generate_world()
+        self.player = world["player"]
+        self.landmarks = world["landmarks"]
+        self.obstacles_all = world["obstacles"]
+        self.destination = world["destination"]
+        self.destination_name = random.choice(DESTINATIONS)
+
+        self.seen_obstacles = set()
+        self.dest_revealed = False
+        self.stamina = STAMINA
+        self.round = 1
+        self.game_over = False
+        self.rest_used = False
+        self.hotel_used = False
+
+        self.log_clear()
+        self.log(f"你迷路了。体力:{STAMINA} 步。", "sys")
+        self.log("按「问路」向当地人打听,再走过去。", "sys")
+        self.log("餐厅 +50,酒店 +150,每回合各一次。", "sys")
+        update_selectable(self.target_entry, self.destination_name[0])
+        self.update_fov()
+        self.refresh_lm_labels()
+        self.draw()
+        self.update_status()
+
+    def refresh_lm_labels(self):
+        for cn, _, _, _ in LANDMARK_DEFS:
+            x, y = self.landmarks[cn]
+            update_selectable(self.lm_entries[cn], f"{cn} ({x},{y})")
+
+    def update_fov(self):
+        for c in fov_cells(self.player):
+            if c in self.obstacles_all:
+                self.seen_obstacles.add(c)
+            if c == self.destination:
+                self.dest_revealed = True
+
+    def move(self, key):
+        if self.game_over: return
+        _, _, dx, dy = DIRS[key]
+        self.try_move(dx, dy)
+
+    def try_move(self, dx, dy):
+        if self.game_over: return
+        nx, ny = self.player[0] + dx, self.player[1] + dy
+        if not (0 <= nx < GRID and 0 <= ny < GRID):
+            return
+        if (nx, ny) in self.obstacles_all:
+            self.log("前面是施工工地,过不去。", "sys")
+            return
+        self.player = (nx, ny)
+        self.stamina -= 1
+        self.update_fov()
+        self.check_recovery()
+        self.draw()
+        self.update_status()
+
+        if self.player == self.destination:
+            self.win_round()
+        elif self.stamina <= 0:
+            self.end_game()
+
+    def check_recovery(self):
+        for lm_name, lm_pos in self.landmarks.items():
+            if lm_pos != self.player:
+                continue
+            if lm_name == "餐厅" and not self.rest_used:
+                if self.stamina < STAMINA:
+                    add = min(REST_RECOVER, STAMINA - self.stamina)
+                    self.stamina += add
+                    self.rest_used = True
+                    self.log(f"在餐厅吃了点东西,体力 +{add}。", "win")
+            elif lm_name == "酒店" and not self.hotel_used:
+                if self.stamina < STAMINA:
+                    add = min(HOTEL_RECOVER, STAMINA - self.stamina)
+                    self.stamina += add
+                    self.hotel_used = True
+                    self.log(f"在酒店休息了一会儿,体力 +{add}。", "win")
+
+    def win_round(self):
+        cn = self.destination_name[0]
+        self.log(f"找到了 {cn}。第 {self.round} 回合完成。", "win")
+        self.round += 1
+
+        used = {self.player, *self.landmarks.values()} | set(self.obstacles_all)
+        dist = bfs_from(self.player, self.obstacles_all)
+        candidates = [c for c, d in dist.items()
+                      if 3 <= d <= 25 and c not in used]
+        if not candidates:
+            candidates = [c for c, d in dist.items()
+                          if 1 <= d <= 20 and c not in used]
+        if not candidates:
+            self.new_game(); return
+
+        self.destination = random.choice(candidates)
+        self.destination_name = random.choice(DESTINATIONS)
+        self.stamina = STAMINA
+        self.dest_revealed = False
+        self.rest_used = False
+        self.hotel_used = False
+        update_selectable(self.target_entry, self.destination_name[0])
+        self.draw()
+        self.update_status()
+        self.log(f"新目标:{self.destination_name[0]}。", "sys")
+
+    def end_game(self):
+        self.game_over = True
+        self.log("体力用完了。游戏结束。", "err")
+        self.log(f"你完成了 {self.round - 1} 个回合。", "sys")
+
+    def ask(self):
+        if self.game_over: return
+        dest_cn = self.destination_name[0]
+        self.log(f"你:请问,{dest_cn}在哪里?", "me")
+        lm_name, lm_pos = min(
+            self.landmarks.items(),
+            key=lambda kv: chebyshev(kv[1], self.destination))
+        hint = make_local_hint(self.destination, lm_pos, lm_name)
+        self.log(f"当地人:「{hint}」", "local")
+
+    def update_status(self):
+        self.stamina_var.set(
+            f"体力 {self.stamina}/{STAMINA}    位置 ({self.player[0]}, "
+            f"{self.player[1]})")
+        self.round_var.set(f"第 {self.round} 回合")
+        self.stamina_canvas.update_idletasks()
+        w = self.stamina_canvas.winfo_width() or 380
+        frac = max(0, self.stamina) / STAMINA
+        color = ("#27ae60" if frac > 0.5
+                 else "#f39c12" if frac > 0.25 else "#e74c3c")
+        self.stamina_canvas.delete("all")
+        self.stamina_canvas.create_rectangle(0, 0, w * frac, 8,
+                                             fill=color, outline="")
+
+    # ---------------- rendering ----------------
+    def draw(self):
+        c = self.canvas
+        c.delete("all")
+        for i in range(0, GRID + 1, 5):
+            color = "#bbbbbb" if i % 10 == 0 else "#e6e6e6"
+            c.create_line(MARGIN + i*CELL, MARGIN,
+                          MARGIN + i*CELL, MARGIN + MAP_H, fill=color)
+            c.create_line(MARGIN, MARGIN + i*CELL,
+                          MARGIN + MAP_W, MARGIN + i*CELL, fill=color)
+        for i in range(0, GRID, 10):
+            c.create_text(MARGIN + i*CELL + CELL/2, MARGIN + MAP_H + 12,
+                          text=str(i), font=self.f_xs, fill="#999")
+            c.create_text(MARGIN - 14,
+                          MARGIN + (GRID - 1 - i)*CELL + CELL/2,
+                          text=str(i), font=self.f_xs, fill="#999")
+
+        px, py = to_screen(*self.player)
+        fov_size = (2*FOV_R + 1) * CELL
+        c.create_rectangle(px - fov_size/2, py - fov_size/2,
+                           px + fov_size/2, py + fov_size/2,
+                           outline="#f1c40f", width=2, dash=(4, 2),
+                           fill="#fffbe6", stipple="gray25")
+
+        for cn, _, _, color in LANDMARK_DEFS:
+            sx, sy = to_screen(*self.landmarks[cn])
+            c.create_oval(sx-5, sy-5, sx+5, sy+5,
+                          fill=color, outline="white", width=1)
+            label = cn
+            if cn == "餐厅" and not self.rest_used:
+                label = "餐厅+50"
+            elif cn == "酒店" and not self.hotel_used:
+                label = "酒店+150"
+            c.create_text(sx, sy-11, text=label,
+                          font=("Arial", 8, "bold"), fill=color)
+
+        for ox, oy in self.seen_obstacles:
+            sx, sy = to_screen(ox, oy)
+            r = 4
+            c.create_polygon(sx, sy - r, sx - r*0.9, sy + r*0.7,
+                             sx + r*0.9, sy + r*0.7,
+                             fill="#f39c12", outline="#333", width=1)
+
+        if self.dest_revealed:
+            sx, sy = to_screen(*self.destination)
+            r = 5
+            pts = []
+            for k in range(10):
+                a = math.pi/2 + k*math.pi/5
+                rad = r if k % 2 == 0 else r/2.5
+                pts.append(sx + rad*math.cos(a))
+                pts.append(sy - rad*math.sin(a))
+            c.create_polygon(pts, fill="#e91e63", outline="#880e4f", width=1)
+
+        c.create_oval(px-5, py-5, px+5, py+5,
+                      fill="#f1c40f", outline="#222", width=2)
+
+    # ---------------- input (arrow keys only) ----------------
+    def on_key(self, event):
+        if event.state & 0x4: return
+        if event.state & 0x8: return
+        if event.state & 0x1: return
+        focused = self.root.focus_get()
+        try:
+            if isinstance(focused, tk.Text) and focused.tag_ranges("sel"):
+                return
+            if isinstance(focused, tk.Entry) and focused.selection_present():
+                return
+        except tk.TclError:
+            pass
+        if self.game_over:
+            return
+        m = {"Up": "up", "Down": "down",
+             "Left": "left", "Right": "right"}
+        if event.keysym in m:
+            self.move(m[event.keysym])
+
+    # ---------------- log helpers ----------------
+    def log(self, text, tag):
+        self.log_widget.config(state="normal")
+        self.log_widget.insert("end", text + "\n", tag)
+        lines = int(self.log_widget.index("end-1c").split(".")[0])
+        if lines > 30:
+            self.log_widget.delete("1.0", f"{lines - 30}.0")
+        self.log_widget.see("end")
+        self.log_widget.config(state="disabled")
+
+    def log_clear(self):
+        self.log_widget.config(state="normal")
+        self.log_widget.delete("1.0", "end")
+        self.log_widget.config(state="disabled")
+
+    def copy_log(self):
+        self.root.clipboard_clear()
+        self.root.clipboard_append(self.log_widget.get("1.0", "end-1c"))
+
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    App(root)
+    root.mainloop()
