@@ -74,3 +74,5 @@ directions 3d
 路口		lùkǒu			intersection
 路边		lùbiān			roadside
 门口		ménkǒu			entrance/doorway
+
+地图 dìtú = map
