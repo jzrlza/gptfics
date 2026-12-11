@@ -39,9 +39,9 @@ LANDMARK_DEFS = [
     ("火车站", "huǒchēzhàn", "Train Station", "#f39c12"),
     ("医院",   "yīyuàn",     "Hospital",      "#16a085"),
     ("银行",   "yínháng",    "Bank",          "#2980b9"),
-    ("公园",   "gōngyuán",   "Park",          "#8e44ad"),
+    ("公园",   "gōngyuán",   "Park",          "#27ae60"),
     ("地铁站", "dìtiězhàn",  "Subway",        "#d35400"),
-    ("博物馆", "bówùguǎn",   "Museum",        "#27ae60"),
+    ("博物馆", "bówùguǎn",   "Museum",        "#8e44ad"),
     ("餐厅",   "cāntīng",    "Restaurant",    "#c0392b"),
     ("机场",   "jīchǎng",    "Airport",       "#34495e"),
 ]
