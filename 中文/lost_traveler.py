@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """
-迷路旅行者 v4.4 — Lost Traveler.
+迷路旅行者 v4.6 — Lost Traveler.
 
 - FOV: 5×5 radius-2 square.
 - Max stamina 200. 酒店 +150, 餐厅 +50 (once per round each).
+- **Hospital revive**: die within REVIVE_RADIUS of 医院 → respawn AT
+  the hospital cell, once per round, with STAMINA // 2 stamina.
+  FOV is recomputed from the new position on revive.
 - Arrow keys only; Ctrl / Alt / Shift ignored (Ctrl+C safe).
 - Asking logs your Chinese question first: 你:请问,博物馆在哪里?
 - Pinyin assist everywhere (static labels, coords, log entries).
 - Landmarks are custom PNGs from ./img_lost_traveler/, shown 3×3
   cells with a color border. Logical hitbox is still one cell.
-  No Chinese text on the map — color border is the hint.
 - World generation: landmarks pairwise Chebyshev >= 3;
   obstacles / destinations >= 2 from every landmark.
-- **Vocabulary assist**: 地图 dìtú · map under the map canvas,
-  旅行 lǚxíng · travel under the movement controller.
 
 Requires Python 3 (tkinter built-in). Optional: Pillow for smooth
 image resize (otherwise integer subsample is used).
@@ -44,8 +44,10 @@ N_OBS   = 3
 MAP_W = GRID * CELL
 MAP_H = GRID * CELL
 
-REST_RECOVER  = 50
-HOTEL_RECOVER = 150
+REST_RECOVER   = 50
+HOTEL_RECOVER  = 150
+REVIVE_RADIUS  = 10            # 21×21 = Chebyshev ≤ 10 around hospital
+REVIVE_STAMINA = STAMINA // 2  # half of STAMINA
 
 CUTOFF_ANGLE = math.atan(0.3)      # ≈ 16.69°
 
@@ -332,7 +334,6 @@ class App:
                                 highlightbackground="#aaa", takefocus=1)
         self.canvas.grid(row=0, column=0, padx=(8, 4), pady=8)
 
-        # vocabulary under the map
         map_vocab = tk.Frame(root, bg="#f0f0f0")
         map_vocab.grid(row=1, column=0, padx=(8, 4), pady=(0, 8), sticky="ew")
         make_selectable(map_vocab, "地图 dìtú · map",
@@ -424,6 +425,13 @@ class App:
                             "(měi huíhé yī cì)",
                         font=self.f_py_tiny, bg="#f0f0f0", fg="#888"
                         ).pack(anchor="w")
+        make_selectable(nf, "医院附近死亡:送回医院,复活一次,体力恢复一半 (每回合)",
+                        font=self.f_xs, bg="#f0f0f0", fg="#555"
+                        ).pack(anchor="w")
+        make_selectable(nf, "yīyuàn fùjìn sǐwáng: sònghuí yīyuàn, "
+                            "fùhuó yī cì, tǐlì huīfù yībàn (měi huíhé)",
+                        font=self.f_py_tiny, bg="#f0f0f0", fg="#888"
+                        ).pack(anchor="w")
 
         lf = tk.Frame(p, bg="white", relief="solid", bd=1)
         lf.pack(fill="both", expand=True, pady=4)
@@ -437,6 +445,8 @@ class App:
         self.log_widget.tag_config("local", foreground="#1f6feb")
         self.log_widget.tag_config("win",   foreground="#27ae60")
         self.log_widget.tag_config("err",   foreground="#c0392b")
+        self.log_widget.tag_config("revive", foreground="#16a085",
+                                   font=self.f_sm)
         self.log_widget.tag_config("py",    foreground="#999",
                                    font=self.f_py_tiny)
 
@@ -466,7 +476,6 @@ class App:
                           command=lambda k=key: self.move(k)
                           ).grid(row=r, column=c, padx=1, pady=1, sticky="nsew")
 
-        # vocabulary under the movement controller
         ctrl_vocab = tk.Frame(p, bg="#f0f0f0")
         ctrl_vocab.pack(fill="x", pady=(2, 0))
         make_selectable(ctrl_vocab, "旅行 lǚxíng · travel",
@@ -493,14 +502,17 @@ class App:
         self.game_over = False
         self.rest_used = False
         self.hotel_used = False
+        self.revive_used = False
 
         self.log_clear()
         self.log(f"你迷路了。体力:{STAMINA} 步。", "sys",
                  f"nǐ mílù le. tǐlì: {STAMINA} bù.")
         self.log("按「问路」向当地人打听,再走过去。", "sys",
                  "àn “wènlù” xiàng dāngdìrén dǎtīng, zài zǒu guòqù.")
-        self.log("餐厅 +50,酒店 +150,每回合各一次。", "sys",
-                 "cāntīng +50, jiǔdiàn +150, měi huíhé gè yī cì.")
+        self.log("餐厅 +50,酒店 +150,每回合各一次。"
+                 "医院附近死亡会被送回医院,复活一次。", "sys",
+                 "cāntīng +50, jiǔdiàn +150, měi huíhé gè yī cì. "
+                 "yīyuàn fùjìn sǐwáng huì bèi sònghuí yīyuàn, fùhuó yī cì.")
         update_selectable(self.target_entry, self.destination_name[0])
         update_selectable(self.target_py_entry, self.destination_name[1])
         self.update_fov()
@@ -544,7 +556,38 @@ class App:
         if self.player == self.destination:
             self.win_round()
         elif self.stamina <= 0:
-            self.end_game()
+            if not self.try_revive():
+                self.end_game()
+
+    def try_revive(self):
+        """If the player collapsed within REVIVE_RADIUS of the hospital
+        and hasn't used the revive this round, **respawn at the hospital
+        cell** with half stamina. FOV is recomputed from the new
+        position. Returns True if revived."""
+        if self.revive_used:
+            return False
+        hx, hy = self.landmarks["医院"]
+        if chebyshev(self.player, (hx, hy)) > REVIVE_RADIUS:
+            return False
+
+        # Respawn: teleport to the hospital, restore half stamina.
+        self.player = (hx, hy)
+        self.stamina = REVIVE_STAMINA
+        self.revive_used = True
+
+        # Refresh visible area from the hospital — may reveal new
+        # obstacles or the destination that weren't visible before.
+        self.update_fov()
+        self.draw()
+        self.update_status()
+
+        self.log("医院就在附近,医生及时赶到!你被送回医院,体力恢复一半。"
+                 "(本回合复活已用完)",
+                 "revive",
+                 "yīyuàn jiù zài fùjìn, yīshēng jíshí gǎndào! "
+                 "nǐ bèi sònghuí yīyuàn, tǐlì huīfù yībàn. "
+                 "(běn huíhé fùhuó yǐ yòng wán)")
+        return True
 
     def check_recovery(self):
         for lm_name, lm_pos in self.landmarks.items():
@@ -591,6 +634,7 @@ class App:
         self.dest_revealed = False
         self.rest_used = False
         self.hotel_used = False
+        self.revive_used = False
         update_selectable(self.target_entry, self.destination_name[0])
         update_selectable(self.target_py_entry, self.destination_name[1])
         self.draw()
@@ -619,9 +663,14 @@ class App:
                  f"dāngdìrén: “{hint_py}”")
 
     def update_status(self):
+        extra = ""
+        if not self.revive_used:
+            hx, hy = self.landmarks["医院"]
+            if chebyshev(self.player, (hx, hy)) <= REVIVE_RADIUS:
+                extra = "   [复活可用 fùhuó kěyòng]"
         self.stamina_var.set(
             f"体力 tǐlì {self.stamina}/{STAMINA}   位置 wèizhì "
-            f"({self.player[0]}, {self.player[1]})")
+            f"({self.player[0]}, {self.player[1]}){extra}")
         self.round_var.set(f"第 {self.round} 回合 (dì {self.round} huíhé)")
         self.stamina_canvas.update_idletasks()
         w = self.stamina_canvas.winfo_width() or 380
@@ -679,6 +728,14 @@ class App:
                 c.create_rectangle(sx - half, sy - half,
                                    sx + half, sy + half,
                                    outline=color, width=2, fill="")
+
+            # revive-ready cue: dashed green ring outside the border
+            if (cn == "医院" and not self.revive_used
+                    and chebyshev((gx, gy), self.player) <= REVIVE_RADIUS):
+                r = half + 4
+                c.create_rectangle(sx - r, sy - r, sx + r, sy + r,
+                                   outline="#16a085", width=1,
+                                   dash=(2, 3), fill="")
 
         for ox, oy in self.seen_obstacles:
             sx, sy = to_screen(ox, oy)
