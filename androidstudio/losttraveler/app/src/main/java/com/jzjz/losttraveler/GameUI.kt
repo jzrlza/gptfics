@@ -1,0 +1,444 @@
+package com.jzjz.losttraveler
+
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.min
+
+@Composable
+private fun rememberDrawable(name: String): ImageBitmap? {
+    val ctx = LocalContext.current
+    return remember(name) {
+        val id = ctx.resources.getIdentifier(name, "drawable", ctx.packageName)
+        if (id == 0) {
+            android.util.Log.w("LostTraveler", "drawable/${name} not found — using fallback")
+            null
+        } else {
+            runCatching {
+                BitmapFactory.decodeResource(ctx.resources, id)?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+}
+
+@Composable
+fun LostTravelerScreen(vm: GameState = remember { GameState() }) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .background(Color.White)
+                .border(1.dp, Color.LightGray)
+        ) {
+            MapCanvas(vm, Modifier.fillMaxSize())
+        }
+        Spacer(Modifier.height(8.dp))
+
+        TargetCard(vm)
+        Spacer(Modifier.height(6.dp))
+        StaminaBar(vm)
+        Spacer(Modifier.height(6.dp))
+        Button(
+            onClick = { vm.ask() },
+            enabled = !vm.gameOver,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF39C12)),
+        ) { Text("问路  wènlù", fontWeight = FontWeight.Bold) }
+        Spacer(Modifier.height(6.dp))
+        DirectionGrid(vm)
+        Spacer(Modifier.height(6.dp))
+        LandmarkList(vm)
+        Spacer(Modifier.height(6.dp))
+        LogView(vm)
+        Spacer(Modifier.height(6.dp))
+        Button(onClick = { vm.newGame() }, modifier = Modifier.fillMaxWidth()) {
+            Text("重新开始 Chóngxīn kāishǐ")
+        }
+    }
+}
+
+@Composable
+private fun MapCanvas(vm: GameState, modifier: Modifier = Modifier) {
+    val landmarkBitmaps = GameData.LANDMARKS.associate { it.cn to rememberDrawable(it.drawable) }
+    val destBitmaps     = GameData.DESTINATIONS.associate { it.cn to rememberDrawable(it.drawable) }
+
+    Canvas(modifier = modifier) {
+        if (size.width <= 0f || size.height <= 0f) return@Canvas
+        val cell = min(size.width, size.height) / GRID
+
+        for (i in 0..GRID step 5) {
+            val c = if (i % 10 == 0) Color(0xFFBBBBBB) else Color(0xFFE6E6E6)
+            val p = i * cell
+            drawLine(c, Offset(p, 0f), Offset(p, GRID * cell), 1f)
+            drawLine(c, Offset(0f, p), Offset(GRID * cell, p), 1f)
+        }
+
+        fun toScreen(gx: Int, gy: Int): Offset =
+            Offset(gx * cell + cell / 2f, (GRID - 1 - gy) * cell + cell / 2f)
+
+        val px = vm.player.x * cell + cell / 2f
+        val py = (GRID - 1 - vm.player.y) * cell + cell / 2f
+
+        val fovSize = (2 * FOV_R + 1) * cell
+        drawRect(
+            color = Color(0x33F1C40F),
+            topLeft = Offset(px - fovSize / 2f, py - fovSize / 2f),
+            size = Size(fovSize, fovSize),
+        )
+        drawRect(
+            color = Color(0xFFF1C40F),
+            topLeft = Offset(px - fovSize / 2f, py - fovSize / 2f),
+            size = Size(fovSize, fovSize),
+            style = Stroke(width = 2f),
+        )
+
+        val half = 1.5f * cell
+
+        for (def in GameData.LANDMARKS) {
+            val pos = vm.landmarks[def.cn] ?: continue
+            val center = toScreen(pos.x, pos.y)
+            val bmp = landmarkBitmaps[def.cn]
+            if (bmp != null) {
+                val s = (3 * cell).toInt().coerceAtLeast(1)
+                drawImage(
+                    image = bmp,
+                    dstOffset = IntOffset((center.x - s / 2f).toInt(),
+                        (center.y - s / 2f).toInt()),
+                    dstSize = IntSize(s, s),
+                )
+            } else {
+                drawCircle(def.color, cell * 0.5f, center)
+            }
+
+            val cdUntil = when (def.cn) {
+                "酒店" -> vm.hotelCooldownUntil
+                "医院" -> vm.reviveCooldownUntil
+                "餐厅" -> vm.restCooldownUntil
+                else -> -1
+            }
+            val remaining = if (cdUntil > vm.turn) cdUntil - vm.turn else 0
+            val topLeft = Offset(center.x - half, center.y - half)
+            val boxSize = Size(half * 2f, half * 2f)
+
+            if (remaining > 0) {
+                drawDashedRect(topLeft, boxSize, def.color)
+                drawCooldownBadge(center, half, cell, def.color, remaining)
+            } else {
+                drawRect(def.color, topLeft, boxSize, style = Stroke(2f))
+            }
+
+            if (def.cn == "医院" && vm.turn >= vm.reviveCooldownUntil &&
+                chebyshev(pos, vm.player) <= REVIVE_RADIUS) {
+                val r = half + 4f
+                drawDashedRect(
+                    Offset(center.x - r, center.y - r),
+                    Size(r * 2f, r * 2f),
+                    Color(0xFF16A085),
+                )
+            }
+        }
+
+        for (def in GameData.DESTINATIONS) {
+            if (!vm.isDestVisible(def.cn)) continue
+            val pos = vm.destinations[def.cn] ?: continue
+            val center = toScreen(pos.x, pos.y)
+            val bmp = destBitmaps[def.cn]
+            if (bmp != null) {
+                val s = (3 * cell).toInt().coerceAtLeast(1)
+                drawImage(
+                    image = bmp,
+                    dstOffset = IntOffset((center.x - s / 2f).toInt(),
+                        (center.y - s / 2f).toInt()),
+                    dstSize = IntSize(s, s),
+                )
+            } else {
+                drawCircle(def.color, cell * 0.5f, center)
+            }
+            drawCircle(def.color, cell * 0.25f, center)
+
+            val topLeft = Offset(center.x - half, center.y - half)
+            val boxSize = Size(half * 2f, half * 2f)
+            when {
+                def.cn in vm.visited -> {
+                    drawRect(Color(0xFF27AE60), topLeft, boxSize, style = Stroke(2f))
+                    drawIntoCanvas { canvas ->
+                        val p = android.graphics.Paint().apply {
+                            color = Color(0xFF27AE60).toArgb()
+                            textSize = (cell * 1.2f).coerceAtLeast(9f)
+                            isAntiAlias = true
+                        }
+                        canvas.nativeCanvas.drawText(
+                            "✓", center.x + half - 4, center.y - half + cell, p
+                        )
+                    }
+                }
+                def.cn == vm.currentTarget ->
+                    drawRect(Color(0xFFF39C12), topLeft, boxSize, style = Stroke(3f))
+                else ->
+                    drawRect(Color(0xFFBBBBBB), topLeft, boxSize, style = Stroke(1f))
+            }
+        }
+
+        for (o in vm.seenObstacles) {
+            val c = toScreen(o.x, o.y)
+            val r = cell * 0.5f
+            val path = Path().apply {
+                moveTo(c.x, c.y - r)
+                lineTo(c.x - r * 0.9f, c.y + r * 0.7f)
+                lineTo(c.x + r * 0.9f, c.y + r * 0.7f)
+                close()
+            }
+            drawPath(path, Color(0xFFF39C12))
+            drawPath(path, Color(0xFF333333), style = Stroke(1f))
+        }
+
+        drawCircle(Color(0xFFF1C40F), cell * 0.5f, Offset(px, py))
+        drawCircle(Color(0xFF222222), cell * 0.5f, Offset(px, py), style = Stroke(2f))
+    }
+}
+
+private fun DrawScope.drawDashedRect(topLeft: Offset, size: Size, color: Color) {
+    val dash = 3f; val gap = 3f
+    var x = topLeft.x
+    while (x < topLeft.x + size.width) {
+        drawLine(color, Offset(x, topLeft.y),
+            Offset(min(x + dash, topLeft.x + size.width), topLeft.y), 1f)
+        x += dash + gap
+    }
+    x = topLeft.x
+    while (x < topLeft.x + size.width) {
+        drawLine(color, Offset(x, topLeft.y + size.height),
+            Offset(min(x + dash, topLeft.x + size.width), topLeft.y + size.height), 1f)
+        x += dash + gap
+    }
+    var y = topLeft.y
+    while (y < topLeft.y + size.height) {
+        drawLine(color, Offset(topLeft.x, y),
+            Offset(topLeft.x, min(y + dash, topLeft.y + size.height)), 1f)
+        y += dash + gap
+    }
+    y = topLeft.y
+    while (y < topLeft.y + size.height) {
+        drawLine(color, Offset(topLeft.x + size.width, y),
+            Offset(topLeft.x + size.width, min(y + dash, topLeft.y + size.height)), 1f)
+        y += dash + gap
+    }
+}
+
+private fun DrawScope.drawCooldownBadge(
+    center: Offset, half: Float, cell: Float, color: Color, remaining: Int,
+) {
+    drawIntoCanvas { canvas ->
+        val badgeW = (6 + 4 * remaining.toString().length) * cell / 6f
+        val badgeH = cell * 1.2f
+        val badgeX = center.x + half - badgeW - 1
+        val badgeY = center.y - half + 2
+        val paint = android.graphics.Paint().apply { isAntiAlias = true }
+
+        paint.color = android.graphics.Color.WHITE
+        paint.style = android.graphics.Paint.Style.FILL
+        canvas.nativeCanvas.drawRect(badgeX, badgeY, badgeX + badgeW, badgeY + badgeH, paint)
+
+        paint.color = color.toArgb()
+        paint.style = android.graphics.Paint.Style.STROKE
+        paint.strokeWidth = 1f
+        canvas.nativeCanvas.drawRect(badgeX, badgeY, badgeX + badgeW, badgeY + badgeH, paint)
+
+        paint.style = android.graphics.Paint.Style.FILL
+        paint.textSize = (cell * 0.6f).coerceAtLeast(6f)
+        canvas.nativeCanvas.drawText(
+            remaining.toString(),
+            badgeX + badgeW / 2f,
+            badgeY + badgeH * 0.7f,
+            paint,
+        )
+    }
+}
+
+@Composable
+private fun TargetCard(vm: GameState) {
+    val def = GameData.DESTINATIONS.firstOrNull { it.cn == vm.currentTarget }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E1)),
+    ) {
+        Column(Modifier.padding(8.dp)) {
+            Text(
+                "目标 Mùbiāo · Target  (${vm.missionIdx + 1}/${vm.missionOrder.size})",
+                fontSize = 11.sp, color = Color(0xFF888888),
+            )
+            Text(vm.currentTarget, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(def?.py ?: "", fontSize = 11.sp, color = Color(0xFF888888))
+        }
+    }
+}
+
+@Composable
+private fun StaminaBar(vm: GameState) {
+    val frac = (vm.stamina.toFloat() / STAMINA_MAX).coerceIn(0f, 1f)
+    val color = when {
+        frac > 0.5f -> Color(0xFF27AE60)
+        frac > 0.25f -> Color(0xFFF39C12)
+        else -> Color(0xFFE74C3C)
+    }
+    val extras = buildList {
+        if (vm.turn >= vm.reviveCooldownUntil) {
+            val h = vm.landmarks["医院"]
+            if (h != null && chebyshev(h, vm.player) <= REVIVE_RADIUS) add("[复活可用]")
+        }
+        if (vm.turn < vm.restCooldownUntil)
+            add("[餐厅冷却 ${vm.restCooldownUntil - vm.turn}]")
+        if (vm.turn < vm.hotelCooldownUntil)
+            add("[酒店冷却 ${vm.hotelCooldownUntil - vm.turn}]")
+        if (vm.turn < vm.reviveCooldownUntil)
+            add("[医院冷却 ${vm.reviveCooldownUntil - vm.turn}]")
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("体力 ${vm.stamina}/${STAMINA_MAX}", fontSize = 12.sp)
+            Text("(${vm.player.x}, ${vm.player.y})",
+                fontSize = 12.sp, color = Color(0xFF888888))
+        }
+        Spacer(Modifier.height(2.dp))
+        Box(Modifier.fillMaxWidth().height(8.dp).background(Color(0xFFDDDDDD))) {
+            Box(Modifier.fillMaxWidth(frac).height(8.dp).background(color))
+        }
+        if (extras.isNotEmpty()) {
+            Spacer(Modifier.height(2.dp))
+            Text(extras.joinToString(" "), fontSize = 10.sp, color = Color(0xFF666666))
+        }
+    }
+}
+
+@Composable
+private fun DirectionGrid(vm: GameState) {
+    val enabled = !vm.gameOver
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            DirButton(Dir.UP_LEFT, vm, enabled, Modifier.weight(1f))
+            DirButton(Dir.UP, vm, enabled, Modifier.weight(1f))
+            DirButton(Dir.UP_RIGHT, vm, enabled, Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            DirButton(Dir.LEFT, vm, enabled, Modifier.weight(1f))
+            Box(
+                Modifier.weight(1f).height(52.dp).background(Color(0xFFF1C40F)),
+                contentAlignment = Alignment.Center,
+            ) { Text("你", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+            DirButton(Dir.RIGHT, vm, enabled, Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            DirButton(Dir.DN_LEFT, vm, enabled, Modifier.weight(1f))
+            DirButton(Dir.DOWN, vm, enabled, Modifier.weight(1f))
+            DirButton(Dir.DN_RIGHT, vm, enabled, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun DirButton(dir: Dir, vm: GameState, enabled: Boolean, modifier: Modifier) {
+    Button(
+        onClick = { vm.move(dir) },
+        enabled = enabled,
+        modifier = modifier.height(52.dp),
+        contentPadding = PaddingValues(2.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3498DB)),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(dir.symbol, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(dir.py, fontSize = 9.sp)
+        }
+    }
+}
+
+@Composable
+private fun LandmarkList(vm: GameState) {
+    Column(Modifier.fillMaxWidth()) {
+        Text("已知地点 · Known landmarks (x, y)", fontSize = 11.sp, color = Color(0xFF666666))
+        Spacer(Modifier.height(2.dp))
+        for (def in GameData.LANDMARKS) {
+            val pos = vm.landmarks[def.cn] ?: continue
+            val cdUntil = when (def.cn) {
+                "酒店" -> vm.hotelCooldownUntil
+                "医院" -> vm.reviveCooldownUntil
+                "餐厅" -> vm.restCooldownUntil
+                else -> -1
+            }
+            val cdSuffix = if (cdUntil > vm.turn) " [${cdUntil - vm.turn}]" else ""
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).background(def.color))
+                Spacer(Modifier.width(4.dp))
+                Text("${def.cn} (${pos.x},${pos.y})${cdSuffix}",
+                    fontSize = 11.sp, color = Color(0xFF333333))
+                Spacer(Modifier.width(6.dp))
+                Text(def.py, fontSize = 9.sp, color = Color(0xFF999999))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LogView(vm: GameState) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(vm.logEntries.size) {
+        if (scroll.maxValue > 0) scroll.animateScrollTo(scroll.maxValue)
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 80.dp, max = 160.dp)
+            .border(1.dp, Color(0xFFDDDDDD))
+            .background(Color.White)
+            .padding(6.dp)
+            .verticalScroll(scroll)
+    ) {
+        for (e in vm.logEntries) {
+            val c = when (e.kind) {
+                LogKind.SYS -> Color(0xFF888888)
+                LogKind.ME -> Color(0xFF8E44AD)
+                LogKind.LOCAL -> Color(0xFF1F6FEB)
+                LogKind.WIN -> Color(0xFF27AE60)
+                LogKind.ERR -> Color(0xFFC0392B)
+                LogKind.REVIVE -> Color(0xFF16A085)
+            }
+            Text(e.text, fontSize = 11.sp, color = c)
+            if (e.pinyin != null) {
+                Text("   ${e.pinyin}", fontSize = 9.sp,
+                    color = Color(0xFF999999), fontStyle = FontStyle.Italic)
+            }
+        }
+    }
+}
