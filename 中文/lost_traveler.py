@@ -32,7 +32,7 @@ MAP_H = GRID * CELL
 REST_RECOVER  = 50
 HOTEL_RECOVER = 150
 
-CUTOFF_ANGLE = math.atan(0.5)      # ≈ 26.565°
+CUTOFF_ANGLE = math.atan(0.3)      # ≈ 16.69°
 
 LANDMARK_DEFS = [
     ("酒店",   "jiǔdiàn",    "Hotel",         "#e74c3c"),
