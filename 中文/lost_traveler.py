@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
 """
-迷路旅行者 v4.6 — Lost Traveler.
+迷路旅行者 v5.0 — Lost Traveler.
 
-- FOV: 5×5 radius-2 square.
-- Max stamina 200. 酒店 +150, 餐厅 +50 (once per round each).
-- **Hospital revive**: die within REVIVE_RADIUS of 医院 → respawn AT
-  the hospital cell, once per round, with STAMINA // 2 stamina.
-  FOV is recomputed from the new position on revive.
+- 8 unique destinations (one per type), shuffled into a mission order.
+- All destination positions are placed at world-generation time and
+  use PNGs from ./img_lost_traveler/, drawn 3×3 cells.
+- Visibility:
+    * not seen yet  → invisible
+    * seen in last 7 turns → visible
+    * visited target → visible FOREVER (with ✓)
+- Reaching the current target advances the mission. All 8 visited → WIN.
+- Per mission (per round) resets: stamina 200, rest +50, hotel +150,
+  hospital revive 1×.
+- FOV: 5×5, radius-2 square.
 - Arrow keys only; Ctrl / Alt / Shift ignored (Ctrl+C safe).
 - Asking logs your Chinese question first: 你:请问,博物馆在哪里?
-- Pinyin assist everywhere (static labels, coords, log entries).
-- Landmarks are custom PNGs from ./img_lost_traveler/, shown 3×3
-  cells with a color border. Logical hitbox is still one cell.
-- World generation: landmarks pairwise Chebyshev >= 3;
-  obstacles / destinations >= 2 from every landmark.
+- Pinyin assist everywhere. All text selectable for copy.
+- World gen: landmarks pairwise Chebyshev >= 3;
+  destinations >= 3 from each other and from every landmark;
+  destinations >= 4 from player; obstacles >= 2 from landmarks
+  and destinations; player not on any landmark/dest/obstacle.
 
 Requires Python 3 (tkinter built-in). Optional: Pillow for smooth
 image resize (otherwise integer subsample is used).
@@ -46,10 +52,11 @@ MAP_H = GRID * CELL
 
 REST_RECOVER   = 50
 HOTEL_RECOVER  = 150
-REVIVE_RADIUS  = 10            # 21×21 = Chebyshev ≤ 10 around hospital
-REVIVE_STAMINA = STAMINA // 2  # half of STAMINA
+REVIVE_RADIUS  = 10
+REVIVE_STAMINA = STAMINA // 2
+DEST_MEMORY    = 7          # turns a sighting lasts without being revisited
 
-CUTOFF_ANGLE = math.atan(0.3)      # ≈ 16.69°
+CUTOFF_ANGLE = math.atan(0.3)   # ≈ 16.69°
 
 LANDMARK_DEFS = [
     ("酒店",   "jiǔdiàn",    "Hotel",         "#e74c3c"),
@@ -63,15 +70,17 @@ LANDMARK_DEFS = [
     ("机场",   "jīchǎng",    "Airport",       "#34495e"),
 ]
 
+# Destinations now carry a color too, used for the fallback marker,
+# the center dot, and the border when the image is missing.
 DESTINATIONS = [
-    ("朋友家",   "péngyou jiā",    "Friend's House"),
-    ("会议中心", "huìyì zhōngxīn", "Conference Center"),
-    ("超市",     "chāoshì",        "Supermarket"),
-    ("公司",     "gōngsī",         "Company Office"),
-    ("同学家",   "tóngxué jiā",    "Classmate's House"),
-    ("图书馆",   "túshūguǎn",      "Library"),
-    ("洗手间",   "xǐshǒujiān",     "Toilet"),
-    ("学校",     "xuéxiào",        "School"),
+    ("朋友家",   "péngyou jiā",    "Friend's House",   "#ff6b9d"),
+    ("会议中心", "huìyì zhōngxīn", "Conference Center", "#4ecdc4"),
+    ("超市",     "chāoshì",        "Supermarket",       "#ffd93d"),
+    ("公司",     "gōngsī",         "Company Office",    "#6c5ce7"),
+    ("同学家",   "tóngxué jiā",    "Classmate's House", "#a29bfe"),
+    ("图书馆",   "túshūguǎn",      "Library",           "#fd79a8"),
+    ("洗手间",   "xǐshǒujiān",     "Toilet",            "#00b894"),
+    ("学校",     "xuéxiào",        "School",            "#fdcb6e"),
 ]
 
 NEIGHBORS = [(0,1),(0,-1),(1,0),(-1,0),(1,1),(1,-1),(-1,1),(-1,-1)]
@@ -87,8 +96,9 @@ DIRS = {
     "dn-right": ("↘ 右下", "yòuxià",    1, -1),
 }
 
-LM_PY   = {lm[0]: lm[1] for lm in LANDMARK_DEFS}
-DEST_PY = {d[0]: d[1] for d in DESTINATIONS}
+LM_PY      = {lm[0]: lm[1] for lm in LANDMARK_DEFS}
+DEST_PY    = {d[0]: d[1] for d in DESTINATIONS}
+DEST_BY_CN = {d[0]: d for d in DESTINATIONS}
 CARD_PY = {"北": "běi", "南": "nán", "东": "dōng", "西": "xī",
            "东北": "dōngběi", "西北": "xīběi",
            "东南": "dōngnán", "西南": "xīnán", "": ""}
@@ -111,6 +121,7 @@ DIST_PY = {
 }
 
 
+# ---------------- helpers ----------------
 def chebyshev(a, b):
     return max(abs(a[0]-b[0]), abs(a[1]-b[1]))
 
@@ -159,10 +170,15 @@ def bfs_from(start, obstacles):
     return dist
 
 def generate_world():
+    """Return dict with player, landmarks, destinations, obstacles.
+    All image-bearing entities (landmarks, destinations) get their own
+    3×3 zone and must not overlap; obstacles and the player start
+    outside every 3×3 zone."""
     all_cells = [(x, y) for x in range(GRID) for y in range(GRID)]
-    for _ in range(200):
+    for _ in range(1000):
         player = random.choice(all_cells)
 
+        # landmarks: pairwise >= 3, and not on the player
         lm_cells = []
         avail = [c for c in all_cells if c != player]
         random.shuffle(avail)
@@ -174,29 +190,36 @@ def generate_world():
         if len(lm_cells) < N_LM:
             continue
 
+        # destinations: pairwise >= 3, >= 3 from every landmark, >= 4 from player
+        dest_cells = []
+        avail = [c for c in all_cells
+                 if chebyshev(c, player) >= 4
+                 and all(chebyshev(c, lm) >= 3 for lm in lm_cells)]
+        random.shuffle(avail)
+        for c in avail:
+            if len(dest_cells) >= len(DESTINATIONS):
+                break
+            if all(chebyshev(c, d) >= 3 for d in dest_cells):
+                dest_cells.append(c)
+        if len(dest_cells) < len(DESTINATIONS):
+            continue
+
+        # obstacles: >= 2 from every landmark and destination, not on player
         obs_pool = [c for c in all_cells
                     if c != player
                     and c not in lm_cells
-                    and all(chebyshev(c, lm) >= 2 for lm in lm_cells)]
+                    and c not in dest_cells
+                    and all(chebyshev(c, lm) >= 2 for lm in lm_cells)
+                    and all(chebyshev(c, d) >= 2 for d in dest_cells)]
         if len(obs_pool) < N_OBS:
             continue
         obs_cells = random.sample(obs_pool, N_OBS)
 
-        dist = bfs_from(player, obs_cells)
-        used_all = {player, *lm_cells, *obs_cells}
-        candidates = [c for c, d in dist.items()
-                      if 5 <= d <= 30
-                      and c not in used_all
-                      and all(chebyshev(c, lm) >= 2 for lm in lm_cells)]
-        if not candidates:
-            continue
-        destination = random.choice(candidates)
-
         return {
             "player": player,
             "landmarks": dict(zip([lm[0] for lm in LANDMARK_DEFS], lm_cells)),
+            "destinations": dict(zip([d[0] for d in DESTINATIONS], dest_cells)),
             "obstacles": set(obs_cells),
-            "destination": destination,
         }
     raise RuntimeError("Could not generate world")
 
@@ -223,10 +246,8 @@ def make_local_hint(dest, lm_pos, lm_name):
 
     if not cardinal:
         templates = [
-            (f"{lm_name}那儿,{dist_phrase}。",
-             f"{lp} nàr, {dp}."),
-            (f"就在{lm_name}那里,{dist_phrase}。",
-             f"jiù zài {lp} nàlǐ, {dp}."),
+            (f"{lm_name}那儿,{dist_phrase}。", f"{lp} nàr, {dp}."),
+            (f"就在{lm_name}那里,{dist_phrase}。", f"jiù zài {lp} nàlǐ, {dp}."),
         ]
     else:
         templates = [
@@ -244,19 +265,19 @@ def make_local_hint(dest, lm_pos, lm_name):
     return random.choice(templates)
 
 
-def load_landmark_images():
+def load_sprite_images(defs, base_dir, target):
+    """Load PNGs from base_dir. For each def (cn, py, en, color), try:
+       <english>.png, <chinese>.png, <pinyin>.png
+    Resize to `target`×`target` px (LANCZOS if Pillow, integer
+    subsample otherwise). Returns {cn: PhotoImage|None}."""
     images = {}
-    base_dir = os.path.join(SCRIPT_DIR, "img_lost_traveler")
-    target = 3 * CELL
-
-    for cn, py, en, _color in LANDMARK_DEFS:
+    for cn, py, en, _color in defs:
         en_fn = en.lower().replace(" ", "_").replace("'", "") + ".png"
         candidates = [
             os.path.join(base_dir, en_fn),
             os.path.join(base_dir, f"{cn}.png"),
             os.path.join(base_dir, f"{py}.png"),
         ]
-
         img = None
         for path in candidates:
             if not os.path.exists(path):
@@ -276,7 +297,6 @@ def load_landmark_images():
                 break
             except Exception as e:
                 print(f"Failed to load {path}: {e}")
-
         if img is None:
             print(f"[img] No image for {cn} ({en}). "
                   f"Looked in: {[os.path.basename(c) for c in candidates]}")
@@ -313,6 +333,7 @@ def update_selectable(w, text):
     w.config(state="readonly")
 
 
+# ---------------- app ----------------
 class App:
     def __init__(self, root):
         self.root = root
@@ -344,7 +365,12 @@ class App:
         self.panel.grid(row=0, column=1, sticky="ns", padx=(0, 8), pady=8)
         self.panel.grid_propagate(False)
 
-        self.landmark_images = load_landmark_images()
+        base_dir = os.path.join(SCRIPT_DIR, "img_lost_traveler")
+        sprite_size = 3 * CELL
+        self.landmark_images = load_sprite_images(
+            LANDMARK_DEFS, base_dir, sprite_size)
+        self.dest_images = load_sprite_images(
+            DESTINATIONS, base_dir, sprite_size)
 
         self._build_panel()
         root.bind("<Key>", self.on_key)
@@ -359,8 +385,10 @@ class App:
 
         tf = tk.Frame(p, bg="#fff8e1", relief="solid", bd=1)
         tf.pack(fill="x", pady=4)
-        tk.Label(tf, text="目标 Mùbiāo · Target", font=self.f_xs,
-                 bg="#fff8e1", fg="#888").pack(anchor="w", padx=6, pady=(3, 0))
+        self.target_label = tk.Label(
+            tf, text="目标 Mùbiāo · Target", font=self.f_xs,
+            bg="#fff8e1", fg="#888")
+        self.target_label.pack(anchor="w", padx=6, pady=(3, 0))
         self.target_entry = make_selectable(
             tf, "", font=self.f_q, bg="#fff8e1", fg="#000")
         self.target_entry.pack(fill="x", padx=6)
@@ -400,7 +428,6 @@ class App:
                  font=self.f_xs, bg="#f0f0f0", fg="#666"
                  ).grid(row=0, column=0, columnspan=6, sticky="w", pady=(0, 2))
         self.lm_entries = {}
-        self.lm_py_entries = {}
         for i, (cn, py, en, color) in enumerate(LANDMARK_DEFS):
             r, c = i // 3 + 1, (i % 3) * 2
             tk.Canvas(lmf, width=10, height=10, bg=color,
@@ -414,7 +441,6 @@ class App:
                                  bg="#f0f0f0", fg="#888")
             pe.pack(anchor="w")
             self.lm_entries[cn] = e
-            self.lm_py_entries[cn] = pe
 
         nf = tk.Frame(lmf, bg="#f0f0f0")
         nf.grid(row=4, column=0, columnspan=6, sticky="w", pady=(3, 0))
@@ -425,11 +451,11 @@ class App:
                             "(měi huíhé yī cì)",
                         font=self.f_py_tiny, bg="#f0f0f0", fg="#888"
                         ).pack(anchor="w")
-        make_selectable(nf, "医院附近死亡:送回医院,复活一次,体力恢复一半 (每回合)",
+        make_selectable(nf, "医院附近死亡:送回医院,复活一次,体力恢复一半",
                         font=self.f_xs, bg="#f0f0f0", fg="#555"
                         ).pack(anchor="w")
         make_selectable(nf, "yīyuàn fùjìn sǐwáng: sònghuí yīyuàn, "
-                            "fùhuó yī cì, tǐlì huīfù yībàn (měi huíhé)",
+                            "fùhuó yī cì, tǐlì huīfù yībàn",
                         font=self.f_py_tiny, bg="#f0f0f0", fg="#888"
                         ).pack(anchor="w")
 
@@ -491,34 +517,58 @@ class App:
         world = generate_world()
         self.player = world["player"]
         self.landmarks = world["landmarks"]
+        self.destinations = world["destinations"]
         self.obstacles_all = world["obstacles"]
-        self.destination = world["destination"]
-        self.destination_name = random.choice(DESTINATIONS)
 
+        # Mission order: shuffle the 8 destination names.
+        order = [d[0] for d in DESTINATIONS]
+        random.shuffle(order)
+        self.mission_order = order
+        self.mission_idx = 0
+        self.current_target_name = order[0]
+        self.visited = set()
+
+        # Turn counter and visibility memory for each destination.
+        self.turn = 0
+        self.dest_visible_until = {}
+
+        # Per-mission state
         self.seen_obstacles = set()
-        self.dest_revealed = False
         self.stamina = STAMINA
-        self.round = 1
         self.game_over = False
+        self.won = False
         self.rest_used = False
         self.hotel_used = False
         self.revive_used = False
 
+        # UI
         self.log_clear()
-        self.log(f"你迷路了。体力:{STAMINA} 步。", "sys",
-                 f"nǐ mílù le. tǐlì: {STAMINA} bù.")
+        self.log(f"你迷路了。体力:{STAMINA} 步。共 8 个任务。", "sys",
+                 f"nǐ mílù le. tǐlì: {STAMINA} bù. gòng 8 gè rènwu.")
         self.log("按「问路」向当地人打听,再走过去。", "sys",
                  "àn “wènlù” xiàng dāngdìrén dǎtīng, zài zǒu guòqù.")
-        self.log("餐厅 +50,酒店 +150,每回合各一次。"
-                 "医院附近死亡会被送回医院,复活一次。", "sys",
-                 "cāntīng +50, jiǔdiàn +150, měi huíhé gè yī cì. "
-                 "yīyuàn fùjìn sǐwáng huì bèi sònghuí yīyuàn, fùhuó yī cì.")
-        update_selectable(self.target_entry, self.destination_name[0])
-        update_selectable(self.target_py_entry, self.destination_name[1])
+        self.log("餐厅 +50,酒店 +150。医院附近死亡可复活一次。", "sys",
+                 "cāntīng +50, jiǔdiàn +150. "
+                 "yīyuàn fùjìn sǐwáng kě fùhuó yī cì.")
+        self.log("目的地被发现后 7 回合内可见;访问过则永久可见。", "sys",
+                 "mùdìdì bèi fāxiàn hòu 7 huíhé nèi kějiàn; "
+                 "fǎngwèn guò zé yǒngjiǔ kějiàn.")
+
+        self._refresh_target_panel()
         self.update_fov()
         self.refresh_lm_labels()
         self.draw()
         self.update_status()
+
+    def _refresh_target_panel(self):
+        dest_cn, dest_py, _en, _c = DEST_BY_CN[self.current_target_name]
+        self.target_label.config(
+            text=f"目标 Mùbiāo · Target  "
+                 f"({self.mission_idx + 1}/{len(self.mission_order)})")
+        update_selectable(self.target_entry, dest_cn)
+        update_selectable(self.target_py_entry, dest_py)
+        self.round_var.set(
+            f"任务 {self.mission_idx + 1}/{len(self.mission_order)}")
 
     def refresh_lm_labels(self):
         for cn, _, _, _ in LANDMARK_DEFS:
@@ -526,11 +576,30 @@ class App:
             update_selectable(self.lm_entries[cn], f"{cn} ({x},{y})")
 
     def update_fov(self):
+        # Obstacles
         for c in fov_cells(self.player):
             if c in self.obstacles_all:
                 self.seen_obstacles.add(c)
-            if c == self.destination:
-                self.dest_revealed = True
+
+        # Destinations: any destination within FOV radius refreshes its
+        # 7-turn visibility window. If this is a fresh sighting of a
+        # non-target destination, log it (once).
+        for dest_cn, dest_pos in self.destinations.items():
+            if chebyshev(dest_pos, self.player) <= FOV_R:
+                was_visible = self.turn <= self.dest_visible_until.get(dest_cn, -1)
+                self.dest_visible_until[dest_cn] = self.turn + DEST_MEMORY
+                if (not was_visible
+                        and dest_cn != self.current_target_name
+                        and dest_cn not in self.visited):
+                    self.log(f"看到【{dest_cn}】(不是当前目标,7回合内会消失)",
+                             "sys",
+                             f"kàndào {DEST_PY[dest_cn]} "
+                             f"(bù shì dāngqián mùbiāo, 7 huíhé nèi huì xiāoshī)")
+
+    def _is_dest_visible(self, name):
+        if name in self.visited:
+            return True
+        return self.turn <= self.dest_visible_until.get(name, -1)
 
     def move(self, key):
         if self.game_over: return
@@ -546,37 +615,39 @@ class App:
             self.log("前面是施工工地,过不去。", "sys",
                      "qiánmiàn shì shīgōng gōngdì, guò bù qù.")
             return
+
         self.player = (nx, ny)
         self.stamina -= 1
+        self.turn += 1
         self.update_fov()
         self.check_recovery()
+
+        # Did we reach the current target?
+        target_pos = self.destinations[self.current_target_name]
+        if self.player == target_pos and self.current_target_name not in self.visited:
+            self.draw()
+            self.update_status()
+            self.complete_mission()
+            return
+
         self.draw()
         self.update_status()
 
-        if self.player == self.destination:
-            self.win_round()
-        elif self.stamina <= 0:
+        if self.stamina <= 0:
             if not self.try_revive():
                 self.end_game()
 
     def try_revive(self):
-        """If the player collapsed within REVIVE_RADIUS of the hospital
-        and hasn't used the revive this round, **respawn at the hospital
-        cell** with half stamina. FOV is recomputed from the new
-        position. Returns True if revived."""
         if self.revive_used:
             return False
         hx, hy = self.landmarks["医院"]
         if chebyshev(self.player, (hx, hy)) > REVIVE_RADIUS:
             return False
 
-        # Respawn: teleport to the hospital, restore half stamina.
         self.player = (hx, hy)
         self.stamina = REVIVE_STAMINA
         self.revive_used = True
 
-        # Refresh visible area from the hospital — may reveal new
-        # obstacles or the destination that weren't visible before.
         self.update_fov()
         self.draw()
         self.update_status()
@@ -608,57 +679,69 @@ class App:
                     self.log(f"在酒店休息了一会儿,体力 +{add}。", "win",
                              f"zài jiǔdiàn xiūxi le yīhuìr, tǐlì +{add}.")
 
-    def win_round(self):
-        cn = self.destination_name[0]
-        py = self.destination_name[1]
-        self.log(f"找到了 {cn}。第 {self.round} 回合完成。", "win",
-                 f"zhǎodào le {py}. dì {self.round} huíhé wánchéng.")
-        self.round += 1
+    def complete_mission(self):
+        name = self.current_target_name
+        _, dest_py, _, _ = DEST_BY_CN[name]
+        self.visited.add(name)
+        self.log(f"✓ 找到了【{name}】!(任务 "
+                 f"{self.mission_idx + 1}/{len(self.mission_order)} 完成)",
+                 "win",
+                 f"zhǎodào le {dest_py}! (rènwu "
+                 f"{self.mission_idx + 1}/{len(self.mission_order)} wánchéng)")
 
-        used = {self.player, *self.landmarks.values()} | set(self.obstacles_all)
-        dist = bfs_from(self.player, self.obstacles_all)
-        lm_vals = list(self.landmarks.values())
-        candidates = [c for c, d in dist.items()
-                      if 3 <= d <= 25 and c not in used
-                      and all(chebyshev(c, lm) >= 2 for lm in lm_vals)]
-        if not candidates:
-            candidates = [c for c, d in dist.items()
-                          if 1 <= d <= 20 and c not in used
-                          and all(chebyshev(c, lm) >= 2 for lm in lm_vals)]
-        if not candidates:
-            self.new_game(); return
+        if self.mission_idx >= len(self.mission_order) - 1:
+            self.win_game()
+            return
 
-        self.destination = random.choice(candidates)
-        self.destination_name = random.choice(DESTINATIONS)
+        self.mission_idx += 1
+        self.current_target_name = self.mission_order[self.mission_idx]
         self.stamina = STAMINA
-        self.dest_revealed = False
         self.rest_used = False
         self.hotel_used = False
         self.revive_used = False
-        update_selectable(self.target_entry, self.destination_name[0])
-        update_selectable(self.target_py_entry, self.destination_name[1])
+
+        self._refresh_target_panel()
         self.draw()
         self.update_status()
-        self.log(f"新目标:{self.destination_name[0]}。", "sys",
-                 f"xīn mùbiāo: {self.destination_name[1]}.")
+
+        new_py = DEST_PY[self.current_target_name]
+        self.log(f"新目标:{self.current_target_name} (任务 "
+                 f"{self.mission_idx + 1}/{len(self.mission_order)})",
+                 "sys",
+                 f"xīn mùbiāo: {new_py} (rènwu "
+                 f"{self.mission_idx + 1}/{len(self.mission_order)})")
+
+    def win_game(self):
+        self.game_over = True
+        self.won = True
+        self.log("🎉 太棒了!你完成了全部 8 个任务!", "win",
+                 "tài bàng le! nǐ wánchéng le quánbù 8 gè rènwu!")
+        self.log("游戏胜利!按「重新开始」/ Restart 再来一局。", "win",
+                 "yóuxì shènglì! àn “chóngxīn kāishǐ” / Restart "
+                 "zàilái yī jú.")
+        self.update_status()
 
     def end_game(self):
         self.game_over = True
+        self.won = False
         self.log("体力用完了。游戏结束。", "err",
                  "tǐlì yòng wán le. yóuxì jiéshù.")
-        self.log(f"你完成了 {self.round - 1} 个回合。", "sys",
-                 f"nǐ wánchéng le {self.round - 1} gè huíhé.")
+        self.log(f"你完成了 {len(self.visited)} / "
+                 f"{len(self.mission_order)} 个任务。", "sys",
+                 f"nǐ wánchéng le {len(self.visited)} / "
+                 f"{len(self.mission_order)} gè rènwu.")
 
     def ask(self):
         if self.game_over: return
-        dest_cn = self.destination_name[0]
-        dest_py = self.destination_name[1]
-        self.log(f"你:请问,{dest_cn}在哪里?", "me",
+        target = self.current_target_name
+        _, dest_py, _, _ = DEST_BY_CN[target]
+        self.log(f"你:请问,{target}在哪里?", "me",
                  f"nǐ: qǐngwèn, {dest_py} zài nǎlǐ?")
         lm_name, lm_pos = min(
             self.landmarks.items(),
-            key=lambda kv: chebyshev(kv[1], self.destination))
-        hint_cn, hint_py = make_local_hint(self.destination, lm_pos, lm_name)
+            key=lambda kv: chebyshev(kv[1], self.destinations[target]))
+        hint_cn, hint_py = make_local_hint(
+            self.destinations[target], lm_pos, lm_name)
         self.log(f"当地人:「{hint_cn}」", "local",
                  f"dāngdìrén: “{hint_py}”")
 
@@ -671,7 +754,6 @@ class App:
         self.stamina_var.set(
             f"体力 tǐlì {self.stamina}/{STAMINA}   位置 wèizhì "
             f"({self.player[0]}, {self.player[1]}){extra}")
-        self.round_var.set(f"第 {self.round} 回合 (dì {self.round} huíhé)")
         self.stamina_canvas.update_idletasks()
         w = self.stamina_canvas.winfo_width() or 380
         frac = max(0, self.stamina) / STAMINA
@@ -706,17 +788,17 @@ class App:
                            fill="#fffbe6", stipple="gray25")
 
         half = 1.5 * CELL
+
+        # ---- landmarks ----
         for cn, _, _, color in LANDMARK_DEFS:
             gx, gy = self.landmarks[cn]
             sx, sy = to_screen(gx, gy)
-
             img = self.landmark_images.get(cn)
             if img is not None:
                 c.create_image(sx, sy, image=img, anchor="center")
             else:
                 c.create_oval(sx-5, sy-5, sx+5, sy+5,
                               fill=color, outline="white", width=1)
-
             is_used = ((cn == "餐厅" and self.rest_used) or
                        (cn == "酒店" and self.hotel_used))
             if is_used:
@@ -728,8 +810,6 @@ class App:
                 c.create_rectangle(sx - half, sy - half,
                                    sx + half, sy + half,
                                    outline=color, width=2, fill="")
-
-            # revive-ready cue: dashed green ring outside the border
             if (cn == "医院" and not self.revive_used
                     and chebyshev((gx, gy), self.player) <= REVIVE_RADIUS):
                 r = half + 4
@@ -737,6 +817,42 @@ class App:
                                    outline="#16a085", width=1,
                                    dash=(2, 3), fill="")
 
+        # ---- destinations ----
+        for dest_cn, _dest_py, _dest_en, dest_color in DESTINATIONS:
+            if not self._is_dest_visible(dest_cn):
+                continue
+            gx, gy = self.destinations[dest_cn]
+            sx, sy = to_screen(gx, gy)
+
+            img = self.dest_images.get(dest_cn)
+            if img is not None:
+                c.create_image(sx, sy, image=img, anchor="center")
+            else:
+                # fallback colored disc
+                c.create_oval(sx-5, sy-5, sx+5, sy+5,
+                              fill=dest_color, outline="white", width=1)
+
+            # Center marker (the exact step-in cell)
+            c.create_oval(sx-2, sy-2, sx+2, sy+2,
+                          fill=dest_color, outline="white", width=1)
+
+            # Border per state
+            if dest_cn in self.visited:
+                c.create_rectangle(sx - half, sy - half,
+                                   sx + half, sy + half,
+                                   outline="#27ae60", width=2, fill="")
+                c.create_text(sx + half - 4, sy - half + 4, text="✓",
+                              font=("Arial", 9, "bold"), fill="#27ae60")
+            elif dest_cn == self.current_target_name:
+                c.create_rectangle(sx - half, sy - half,
+                                   sx + half, sy + half,
+                                   outline="#f39c12", width=3, fill="")
+            else:
+                c.create_rectangle(sx - half, sy - half,
+                                   sx + half, sy + half,
+                                   outline="#bbbbbb", width=1, fill="")
+
+        # ---- obstacles ----
         for ox, oy in self.seen_obstacles:
             sx, sy = to_screen(ox, oy)
             r = 4
@@ -744,17 +860,7 @@ class App:
                              sx + r*0.9, sy + r*0.7,
                              fill="#f39c12", outline="#333", width=1)
 
-        if self.dest_revealed:
-            sx, sy = to_screen(*self.destination)
-            r = 5
-            pts = []
-            for k in range(10):
-                a = math.pi/2 + k*math.pi/5
-                rad = r if k % 2 == 0 else r/2.5
-                pts.append(sx + rad*math.cos(a))
-                pts.append(sy - rad*math.sin(a))
-            c.create_polygon(pts, fill="#e91e63", outline="#880e4f", width=1)
-
+        # ---- player ----
         c.create_oval(px-5, py-5, px+5, py+5,
                       fill="#f1c40f", outline="#222", width=2)
 
