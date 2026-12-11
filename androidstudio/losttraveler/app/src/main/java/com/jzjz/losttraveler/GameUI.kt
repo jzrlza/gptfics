@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -56,6 +58,7 @@ fun LostTravelerScreen(vm: GameState = remember { GameState() }) {
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // 1. Map
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -65,25 +68,50 @@ fun LostTravelerScreen(vm: GameState = remember { GameState() }) {
         ) {
             MapCanvas(vm, Modifier.fillMaxSize())
         }
-        Spacer(Modifier.height(8.dp))
 
+        // 2. 地图 dìtú · map (right under the map, copyable)
+        SelectionContainer {
+            Text(
+                "地图 dìtú · map",
+                fontSize = 11.sp,
+                color = Color(0xFF555555),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 4.dp),
+            )
+        }
+
+        // 3. Target
         TargetCard(vm)
         Spacer(Modifier.height(6.dp))
+
+        // 4. Stamina
         StaminaBar(vm)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
+
+        // 5. Controller
+        DirectionGrid(vm)
+        Spacer(Modifier.height(8.dp))
+
+        // 6. 问路 button (below controller)
         Button(
             onClick = { vm.ask() },
             enabled = !vm.gameOver,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF39C12)),
         ) { Text("问路  wènlù", fontWeight = FontWeight.Bold) }
-        Spacer(Modifier.height(6.dp))
-        DirectionGrid(vm)
-        Spacer(Modifier.height(6.dp))
-        LandmarkList(vm)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
+
+        // 7. Chat log (right under 问路)
         LogView(vm)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
+
+        // 8. Landmark legends (near bottom)
+        LandmarkList(vm)
+        Spacer(Modifier.height(8.dp))
+
+        // 9. Restart (bottom)
         Button(onClick = { vm.newGame() }, modifier = Modifier.fillMaxWidth()) {
             Text("重新开始 Chóngxīn kāishǐ")
         }
@@ -314,31 +342,15 @@ private fun StaminaBar(vm: GameState) {
         frac > 0.25f -> Color(0xFFF39C12)
         else -> Color(0xFFE74C3C)
     }
-    val extras = buildList {
-        if (vm.turn >= vm.reviveCooldownUntil) {
-            val h = vm.landmarks["医院"]
-            if (h != null && chebyshev(h, vm.player) <= REVIVE_RADIUS) add("[复活可用]")
-        }
-        if (vm.turn < vm.restCooldownUntil)
-            add("[餐厅冷却 ${vm.restCooldownUntil - vm.turn}]")
-        if (vm.turn < vm.hotelCooldownUntil)
-            add("[酒店冷却 ${vm.hotelCooldownUntil - vm.turn}]")
-        if (vm.turn < vm.reviveCooldownUntil)
-            add("[医院冷却 ${vm.reviveCooldownUntil - vm.turn}]")
-    }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("体力 ${vm.stamina}/${STAMINA_MAX}", fontSize = 12.sp)
+            Text("体力 tǐlì ${vm.stamina}/${STAMINA_MAX}", fontSize = 12.sp)
             Text("(${vm.player.x}, ${vm.player.y})",
                 fontSize = 12.sp, color = Color(0xFF888888))
         }
         Spacer(Modifier.height(2.dp))
         Box(Modifier.fillMaxWidth().height(8.dp).background(Color(0xFFDDDDDD))) {
             Box(Modifier.fillMaxWidth(frac).height(8.dp).background(color))
-        }
-        if (extras.isNotEmpty()) {
-            Spacer(Modifier.height(2.dp))
-            Text(extras.joinToString(" "), fontSize = 10.sp, color = Color(0xFF666666))
         }
     }
 }
@@ -387,7 +399,8 @@ private fun DirButton(dir: Dir, vm: GameState, enabled: Boolean, modifier: Modif
 @Composable
 private fun LandmarkList(vm: GameState) {
     Column(Modifier.fillMaxWidth()) {
-        Text("已知地点 · Known landmarks (x, y)", fontSize = 11.sp, color = Color(0xFF666666))
+        Text("已知地点 Yǐzhī dìdiǎn · Known landmarks (x, y)",
+            fontSize = 11.sp, color = Color(0xFF666666))
         Spacer(Modifier.height(2.dp))
         for (def in GameData.LANDMARKS) {
             val pos = vm.landmarks[def.cn] ?: continue
