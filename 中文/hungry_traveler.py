@@ -25,7 +25,10 @@ TITLE_PY = "Jī'è de lǚxíngzhě"
 MALA_BONUS_HUNGER = 5
 MALA_PRICE = 2.0
 
-# --- Number → Chinese / pinyin / English (1-100) ---
+
+# ============================================================
+# Numbers
+# ============================================================
 _ZH_D = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"]
 _PY_D = ["", "yī", "èr", "sān", "sì", "wǔ", "liù", "qī", "bā", "jiǔ"]
 _VOWELS = set("aeiouāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ")
@@ -61,6 +64,13 @@ def num_to_zh_py(n):
         zh += _ZH_D[ones]
         py = _join_py(py, _PY_D[ones])
     return zh, py
+
+
+def num_to_zh_py_measure(n):
+    """Same as num_to_zh_py but 2 → 两 liǎng (the 'two before a measure word' rule)."""
+    if n == 2:
+        return "两", "liǎng"
+    return num_to_zh_py(n)
 
 
 def num_to_en(n):
@@ -214,6 +224,47 @@ MALA_ITEMS = {
     "eggplant", "corn", "sausage",
 }
 
+# --- Measure words (量词) ---
+SKEWER_ITEMS = {"chicken_skewer", "pork_skewer", "lamb_skewer"}
+BOWL_ITEMS   = {"noodle", "beef_noodle", "wonton", "miso_soup", "congee"}
+CUP_ITEMS    = {"water", "cola", "milk", "green_tea", "oolong_tea", "lemon_tea",
+                "milk_tea", "bubble_tea", "orange_juice", "coffee", "soy_milk",
+                "sour_plum", "soft_drink", "red_wine"}
+PORTION_ITEMS = {"rice_dish", "fried_rice", "mapo_tofu", "kung_pao_chicken",
+                 "spicy_fish", "pasta", "salad", "buffet_plate", "nachos"}
+
+
+def get_measure(key):
+    if key in SKEWER_ITEMS:  return "串", "chuàn"
+    if key in BOWL_ITEMS:    return "碗", "wǎn"
+    if key in CUP_ITEMS:     return "杯", "bēi"
+    if key in PORTION_ITEMS: return "份", "fèn"
+    return "个", "gè"
+
+
+# ============================================================
+# Chat templates
+# ============================================================
+CHAT_INIT = [
+    ("老板 Lǎobǎn", "欢迎光临！", "Huānyíng guānglín!"),
+    ("老板 Lǎobǎn", "您要买什么？", "Nín yào mǎi shénme?"),
+]
+
+ORDER_TEMPLATES = [
+    ("我要{N}{MW}{ITEM}。",       "Wǒ yào {NPY} {MWPY} {ITEMPY}."),
+    ("给我{N}{MW}{ITEM}。",       "Gěi wǒ {NPY} {MWPY} {ITEMPY}."),
+    ("请给我{N}{MW}{ITEM}。",     "Qǐng gěi wǒ {NPY} {MWPY} {ITEMPY}."),
+    ("老板，来{N}{MW}{ITEM}。",   "Lǎobǎn, lái {NPY} {MWPY} {ITEMPY}."),
+]
+
+BOSS_REPLIES = [
+    ("好的，给你。",  "Hǎo de, gěi nǐ."),
+    ("来了！",        "Lái le!"),
+    ("请拿好。",      "Qǐng ná hǎo."),
+    ("马上来。",      "Mǎshàng lái."),
+    ("谢谢！",        "Xièxie!"),
+]
+
 
 # ============================================================
 # THEMES
@@ -287,7 +338,6 @@ class FoodGame:
         self.root.minsize(800, 600)
         self.image_cache = {}
 
-        # number helper var
         self.num_var = tk.IntVar(master=root, value=1)
         self.num_var.trace_add("write", self._on_num_change)
 
@@ -307,6 +357,7 @@ class FoodGame:
         self.shop_items = []
         self.mala_vars = {}
         self.qty_vars = {}
+        self.chat_log = [list(m) for m in CHAT_INIT]
         self._change_location_silent()
 
     def _change_location_silent(self):
@@ -348,19 +399,40 @@ class FoodGame:
         self.hunger = min(100.0, self.hunger + hunger_gain)
         self.thirst = min(100.0, self.thirst + item["thirst"])
 
+    # ---------- CHAT ----------
+    def _trim_chat(self):
+        if len(self.chat_log) > 60:
+            self.chat_log = self.chat_log[-60:]
+
+    def _add_order_chat(self, speaker, key, n):
+        item = ITEMS[key]
+        mw_zh, mw_py = get_measure(key)
+        n_zh, n_py = num_to_zh_py_measure(n)
+        tpl_zh, tpl_py = random.choice(ORDER_TEMPLATES)
+        zh = tpl_zh.format(N=n_zh, MW=mw_zh, ITEM=item["zh"])
+        py = tpl_py.format(NPY=n_py, MWPY=mw_py, ITEMPY=item["py"])
+        self.chat_log.append((speaker, zh, py))
+        b_zh, b_py = random.choice(BOSS_REPLIES)
+        self.chat_log.append(("老板 Lǎobǎn", b_zh, b_py))
+        self._trim_chat()
+
     # ---------- CUSTOMERS ----------
     def _customers_buy(self):
-        """Per-tick: some other customers may buy items from the shop."""
         if not self.shop_items:
             return
         for si in self.shop_items:
             if si["stock"] <= 0:
                 continue
             r = random.random()
+            qty = 0
             if r < 0.12:
-                si["stock"] = max(0, si["stock"] - 2)     # 12%: more than 1
-            elif r < 0.42:                                 # 30%: exactly one
-                si["stock"] = max(0, si["stock"] - 1)
+                qty = 2
+            elif r < 0.42:
+                qty = 1
+            if qty > 0:
+                actual = min(qty, si["stock"])
+                si["stock"] -= actual
+                self._add_order_chat("顾客 Gùkè", si["key"], actual)
 
     # ---------- TIME ----------
     def tick(self, hunger_loss=1.0, thirst_loss=1.0, minutes=1):
@@ -371,7 +443,7 @@ class FoodGame:
         self.time += minutes
         for c in self.cooking:
             c["remaining"] = max(0, c["remaining"] - minutes)
-        self._customers_buy()   # other customers act on every tick
+        self._customers_buy()
         if self.hunger <= 0 or self.thirst <= 0:
             self.hunger = max(0.0, self.hunger)
             self.thirst = max(0.0, self.thirst)
@@ -393,8 +465,8 @@ class FoodGame:
         zh, py = num_to_zh_py(n)
         en = num_to_en(n)
         for attr, val in (
+            ("num_display_num", f"{n}({py})"),
             ("num_display_zh", zh),
-            ("num_display_py", py),
             ("num_display_en", en),
         ):
             if hasattr(self, attr):
@@ -426,9 +498,7 @@ class FoodGame:
                 return
             wrap._lw = w
             wrap._lc = len(children)
-            x = 0
-            y = 0
-            row_h = 0
+            x = 0; y = 0; row_h = 0
             for child in children:
                 child.update_idletasks()
                 cw = child.winfo_reqwidth()
@@ -582,7 +652,6 @@ class FoodGame:
                            command=lambda k=key: self._on_mala_toggle(k)
                            ).pack(pady=(2, 0))
 
-        # Quantity selector
         qty_row = tk.Frame(card, bg="white")
         qty_row.pack(pady=(3, 0))
         tk.Label(qty_row, text="数量 Shùliàng:", bg="white",
@@ -749,7 +818,6 @@ class FoodGame:
            font=("Microsoft YaHei", 18, "bold"),
            fg="#2c3e50", bg=theme["color"], justify="left").pack(anchor="w")
 
-        # SHOP
         SL(self.content,
            "菜单 Càidān · Menu   —   点击 Diǎnjī「买 Mǎi」购买 Gòumǎi  ·  Click Buy to purchase",
            font=("Microsoft YaHei", 12, "bold"),
@@ -759,7 +827,6 @@ class FoodGame:
             self.make_shop_card(shop_inner, si["key"], si["price"], si["stock"]).pack(
                 side="left", padx=5, pady=4, anchor="n")
 
-        # INVENTORY
         SL(self.content,
            "你的物品 Nǐ de wùpǐn · Your Items   —   未处理的订单 Wèi chǔlǐ de dìngdān · Pending Orders",
            font=("Microsoft YaHei", 12, "bold"),
@@ -778,7 +845,6 @@ class FoodGame:
                 self.make_inventory_card(inv_inner, key, n, mala).pack(
                     side="left", padx=5, pady=4, anchor="n")
 
-        # COOKING
         SL(self.content,
            "烹饪中 Pēngrèn zhōng · Cooking   —   每回合 Měi huíhé 减 Jiǎn 1 分钟 Fēnzhōng · −1 min per turn",
            font=("Microsoft YaHei", 12, "bold"),
@@ -797,7 +863,6 @@ class FoodGame:
                 self.make_cooking_card(cook_inner, idx, c).pack(
                     side="left", padx=5, pady=4, anchor="n")
 
-        # BUTTONS (wrapping)
         btn_wrap = tk.Frame(self.content, bg="#ecf0f1", height=50)
         btn_wrap.pack(fill="x", padx=10, pady=15)
 
@@ -822,7 +887,7 @@ class FoodGame:
             change_text = f"🚶 换地方 Huàn dìfang · Change Location  (-5🍽️/-5💧 | 罚款 Fákuǎn Fine: {fine}¥)"
             change_bg = "#c0392b"
         else:
-            change_text = f"🚶 换地方 Huàn dìfang · Change Location  (-5🍽️ / -5💧 | 免费 Miǎnfèi Free)"
+            change_text = "🚶 换地方 Huàn dìfang · Change Location  (-5🍽️ / -5💧 | 免费 Miǎnfèi Free)"
             change_bg = "#8e44ad"
 
         tk.Button(btn_wrap, text=change_text,
@@ -843,6 +908,9 @@ class FoodGame:
            font=("Microsoft YaHei", 9), fg="#7f8c8d", bg="#ecf0f1",
            justify="left").pack(anchor="w", padx=20, pady=(0, 8))
 
+        # ===== CHAT BOX (above number helper) =====
+        self._build_chat_box()
+
         # ===== NUMBER HELPER =====
         self._build_number_helper()
 
@@ -850,10 +918,66 @@ class FoodGame:
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
         self.canvas.yview_moveto(prev_y)
 
+    def _build_chat_box(self):
+        frame = tk.Frame(self.content, bg="white", relief="ridge", bd=2,
+                         padx=10, pady=8)
+        frame.pack(fill="x", padx=10, pady=(8, 4))
+
+        SL(frame, "聊天 Liáotiān · Chat   —   顾客 Gùkè / 你 Nǐ / 老板 Lǎobǎn",
+           font=("Microsoft YaHei", 13, "bold"),
+           fg="#2c3e50", bg="white", justify="left").pack(anchor="w")
+
+        text_frame = tk.Frame(frame, bg="white")
+        text_frame.pack(fill="x", pady=(6, 0))
+
+        chat_widget = tk.Text(text_frame, height=8, wrap="word",
+                              bd=0, highlightthickness=0,
+                              font=("Microsoft YaHei", 10),
+                              bg="#f9f9f9", fg="#2c3e50",
+                              padx=8, pady=6)
+        scrollbar = tk.Scrollbar(text_frame, orient="vertical",
+                                 command=chat_widget.yview)
+        chat_widget.config(yscrollcommand=scrollbar.set)
+        chat_widget.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+        chat_widget.tag_configure("speaker_customer",
+                                  foreground="#c0392b",
+                                  font=("Microsoft YaHei", 10, "bold"))
+        chat_widget.tag_configure("speaker_boss",
+                                  foreground="#27ae60",
+                                  font=("Microsoft YaHei", 10, "bold"))
+        chat_widget.tag_configure("speaker_you",
+                                  foreground="#2980b9",
+                                  font=("Microsoft YaHei", 10, "bold"))
+        chat_widget.tag_configure("text",
+                                  foreground="#2c3e50",
+                                  font=("Microsoft YaHei", 10))
+        chat_widget.tag_configure("py",
+                                  foreground="#7f8c8d",
+                                  font=("Microsoft YaHei", 10, "italic"))
+
+        if not self.chat_log:
+            chat_widget.insert("end", "（暂无对话）Zàn wú duìhuà\n", "py")
+        else:
+            for speaker, zh, py in self.chat_log[-30:]:
+                if "顾客" in speaker:
+                    tag = "speaker_customer"
+                elif "你" in speaker:
+                    tag = "speaker_you"
+                else:
+                    tag = "speaker_boss"
+                chat_widget.insert("end", f"{speaker}: ", tag)
+                chat_widget.insert("end", zh + "  ", "text")
+                chat_widget.insert("end", py + "\n", "py")
+
+        chat_widget.config(state="disabled")
+        chat_widget.see("end")
+
     def _build_number_helper(self):
         num_card = tk.Frame(self.content, bg="white", relief="ridge", bd=2,
                             padx=15, pady=12)
-        num_card.pack(fill="x", padx=10, pady=(8, 15))
+        num_card.pack(fill="x", padx=10, pady=(4, 15))
 
         SL(num_card,
            "数字 Shùzì · Number Helper (1-100)",
@@ -870,22 +994,22 @@ class FoodGame:
         tk.Label(row, text="  →  ", bg="white", fg="#7f8c8d",
                  font=("Segoe UI", 14)).pack(side="left")
 
+        self.num_display_num = SL(row, "", font=("Segoe UI", 20, "bold"),
+                                  fg="#c0392b", bg="white", justify="left")
+        self.num_display_num.pack(side="left", padx=(6, 0))
+
+        tk.Label(row, text="  ·  ", bg="white", fg="#bdc3c7",
+                 font=("Segoe UI", 14)).pack(side="left")
+
         self.num_display_zh = SL(row, "", font=("Microsoft YaHei", 20, "bold"),
-                                 fg="#c0392b", bg="white", justify="left")
-        self.num_display_zh.pack(side="left", padx=(6, 0))
+                                 fg="#2c3e50", bg="white", justify="left")
+        self.num_display_zh.pack(side="left")
 
         tk.Label(row, text="  ·  ", bg="white", fg="#bdc3c7",
                  font=("Segoe UI", 14)).pack(side="left")
 
-        self.num_display_py = SL(row, "", font=("Segoe UI", 16, "italic"),
+        self.num_display_en = SL(row, "", font=("Segoe UI", 13, "italic"),
                                  fg="#7f8c8d", bg="white", justify="left")
-        self.num_display_py.pack(side="left")
-
-        tk.Label(row, text="  ·  ", bg="white", fg="#bdc3c7",
-                 font=("Segoe UI", 14)).pack(side="left")
-
-        self.num_display_en = SL(row, "", font=("Segoe UI", 12),
-                                 fg="#95a5a6", bg="white", justify="left")
         self.num_display_en.pack(side="left")
 
         self._update_number_helper()
@@ -898,12 +1022,10 @@ class FoodGame:
         mala = self._is_mala(key)
         unit_price = base_price + (MALA_PRICE if mala else 0)
 
-        # find shop entry
         shop_entry = next((si for si in self.shop_items if si["key"] == key), None)
         if not shop_entry or shop_entry["stock"] <= 0:
             return
 
-        # clamp by requested qty, stock and money
         try:
             requested = max(1, int(self._get_qty_var(key).get()))
         except (tk.TclError, ValueError):
@@ -930,6 +1052,9 @@ class FoodGame:
                 self.cooking.append({**entry, "remaining": prep})
             else:
                 self.inventory.append(entry)
+
+        # Player buy → chat message
+        self._add_order_chat("你 Nǐ", key, qty)
 
         self.tick()
         self.refresh()
@@ -959,11 +1084,9 @@ class FoodGame:
     def do_wait_short(self):
         if self.game_over: return
         self.tick(hunger_loss=1, thirst_loss=1, minutes=1)
-        # Random restock (partial) for 1-min wait
         for si in self.shop_items:
             if si["stock"] < 3 and random.random() < 0.40:
                 si["stock"] = min(3, si["stock"] + 1)
-        # Small chance a new item appears
         if random.random() < 0.10 and len(self.shop_items) < 6:
             theme = THEMES[self.current_theme]
             existing = {si["key"] for si in self.shop_items}
@@ -979,7 +1102,6 @@ class FoodGame:
     def do_wait_long(self):
         if self.game_over: return
         self.tick(hunger_loss=15, thirst_loss=15, minutes=15)
-        # Guaranteed full restock for 15-min wait
         for si in self.shop_items:
             si["stock"] = 3
         if random.random() < 0.40 and len(self.shop_items) < 6:
