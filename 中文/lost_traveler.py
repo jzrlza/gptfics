@@ -542,7 +542,7 @@ class App:
         update_selectable(self.target_entry, dest_cn)
         update_selectable(self.target_py_entry, dest_py)
         self.round_var.set(
-            f"任务 {self.mission_idx + 1}/{len(self.mission_order)}")
+            f"任务 rènwu {self.mission_idx + 1}/{len(self.mission_order)}")
 
     def refresh_lm_labels(self):
         """Live landmark labels: coords + cooldown countdown if active."""
@@ -763,7 +763,7 @@ class App:
         extra = ("   " + " ".join(extra_parts)) if extra_parts else ""
 
         self.stamina_var.set(
-            f"体力 {self.stamina}/{STAMINA}   位置 "
+            f"体力 tǐlì {self.stamina}/{STAMINA}   位置 wèizhì "
             f"({self.player[0]}, {self.player[1]}){extra}")
         self.stamina_canvas.update_idletasks()
         w = self.stamina_canvas.winfo_width() or 380
