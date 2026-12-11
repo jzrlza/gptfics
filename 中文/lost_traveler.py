@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """
-迷路旅行者 v4 — Lost Traveler.
+迷路旅行者 v4.2 — Lost Traveler.
 
-- FOV: 5×5 radius-2 square around the player (radius 2).
+- FOV: 5×5 radius-2 square.
 - Max stamina 200. 酒店 +150, 餐厅 +50 (once per round each).
-- Arrow keys only (no letters → Ctrl+C never moves you).
+- Arrow keys only; Ctrl / Alt / Shift ignored (Ctrl+C safe).
 - Asking logs your Chinese question first: 你:请问,博物馆在哪里?
+- **Pinyin assist everywhere** — static labels, landmark cells,
+  target panel, status bar, and every log entry.
 - Every text widget is selectable for copy → paste into translator.
 
 Requires Python 3 (tkinter built-in).
@@ -20,18 +22,17 @@ import math
 GRID    = 60
 CELL    = 10
 MARGIN  = 30
-STAMINA = 200       # << buffed
-FOV_R   = 2         # << buffed (5×5)
+STAMINA = 200
+FOV_R   = 2
 N_LM    = 9
 N_OBS   = 3
 MAP_W = GRID * CELL
 MAP_H = GRID * CELL
 
-REST_RECOVER  = 50    # << buffed (餐厅)
-HOTEL_RECOVER = 150   # << buffed (酒店)
+REST_RECOVER  = 50
+HOTEL_RECOVER = 150
 
-# arctan(1/2) ≈ 26.565° — the same boundary as "dominant >= 2 * minor".
-CUTOFF_ANGLE = math.atan(0.5)      # ≈ 0.46365 rad
+CUTOFF_ANGLE = math.atan(0.5)      # ≈ 26.565°
 
 LANDMARK_DEFS = [
     ("酒店",   "jiǔdiàn",    "Hotel",         "#e74c3c"),
@@ -69,13 +70,35 @@ DIRS = {
     "dn-right": ("↘ 右下", "yòuxià",    1, -1),
 }
 
+# ---- pinyin lookup tables ----
+LM_PY   = {lm[0]: lm[1] for lm in LANDMARK_DEFS}
+DEST_PY = {d[0]: d[1] for d in DESTINATIONS}
+CARD_PY = {"北": "běi", "南": "nán", "东": "dōng", "西": "xī",
+           "东北": "dōngběi", "西北": "xīběi",
+           "东南": "dōngnán", "西南": "xīnán", "": ""}
+DIST_PY = {
+    "就在旁边": "jiù zài pángbiān",
+    "隔壁就是": "gébi jiù shì",
+    "正对着": "zhèng duìzhe",
+    "很近": "hěn jìn",
+    "不太远": "bù tài yuǎn",
+    "一会儿就到": "yīhuìr jiù dào",
+    "走几分钟": "zǒu jǐ fēnzhōng",
+    "有一小段路": "yǒu yī xiǎo duàn lù",
+    "不算太远": "bù suàn tài yuǎn",
+    "走一段路": "zǒu yī duàn lù",
+    "有点距离": "yǒudiǎn jùlí",
+    "得走一会儿": "děi zǒu yīhuìr",
+    "有点远": "yǒudiǎn yuǎn",
+    "挺远的": "tǐng yuǎn de",
+    "要走一阵子": "yào zǒu yīzhènzi",
+}
 
-# ---------------- helpers ----------------
+
 def chebyshev(a, b):
     return max(abs(a[0]-b[0]), abs(a[1]-b[1]))
 
 def fov_cells(pos, r=FOV_R):
-    """5×5 square (radius 2) — every cell within Chebyshev distance 2."""
     x, y = pos
     for dx in range(-r, r+1):
         for dy in range(-r, r+1):
@@ -84,32 +107,16 @@ def fov_cells(pos, r=FOV_R):
                 yield (nx, ny)
 
 def cardinal_cn(dx, dy):
-    """Coarse direction. Returns:
-       "" for the same cell,
-       "北" / "南" / "东" / "西" for a single axis,
-       "东北" / "西北" / "东南" / "西南" for a diagonal.
-
-    The decision uses the angle θ between the dominant axis and the
-    target direction. If θ <= atan(0.5) ≈ 26.565°, collapse to that axis.
-    """
     ax, ay = abs(dx), abs(dy)
     if ax == 0 and ay == 0:
         return ""
-
     dominant = max(ax, ay)
     minor    = min(ax, ay)
-
-    # θ ∈ [0, 45°] — angle away from the dominant axis.
-    # atan2 handles minor == 0 cleanly (returns 0 rad, no division).
     theta = math.atan2(minor, dominant)
-
     if theta <= CUTOFF_ANGLE:
-        # Within ~27° of an axis → single-axis hint.
         if ax >= ay:
             return "东" if dx > 0 else "西"
         return "北" if dy > 0 else "南"
-
-    # Genuinely off both axes → diagonal hint.
     parts = []
     if dx > 0: parts.append("东")
     elif dx < 0: parts.append("西")
@@ -159,6 +166,7 @@ def generate_world():
     raise RuntimeError("Could not generate world")
 
 def make_local_hint(dest, lm_pos, lm_name):
+    """Return (chinese, pinyin) tuple."""
     dx = dest[0] - lm_pos[0]
     dy = dest[1] - lm_pos[1]
     cardinal = cardinal_cn(dx, dy)
@@ -175,19 +183,29 @@ def make_local_hint(dest, lm_pos, lm_name):
     else:
         dist_phrases = ["有点远", "挺远的", "要走一阵子"]
     dist_phrase = random.choice(dist_phrases)
+    dp = DIST_PY[dist_phrase]
+    cp = CARD_PY[cardinal]
+    lp = LM_PY.get(lm_name, "")
 
     if not cardinal:
         templates = [
-            f"{lm_name}那儿,{dist_phrase}。",
-            f"就在{lm_name}那里,{dist_phrase}。",
+            (f"{lm_name}那儿,{dist_phrase}。",
+             f"{lp} nàr, {dp}."),
+            (f"就在{lm_name}那里,{dist_phrase}。",
+             f"jiù zài {lp} nàlǐ, {dp}."),
         ]
     else:
         templates = [
-            f"哦,{lm_name}{cardinal}边,{dist_phrase}。",
-            f"{lm_name}那边,往{cardinal}走,{dist_phrase}。",
-            f"从{lm_name}往{cardinal},{dist_phrase}就到了。",
-            f"你到{lm_name}再往{cardinal}走,{dist_phrase}。",
-            f"{lm_name}{cardinal}方向,{dist_phrase}。",
+            (f"哦,{lm_name}{cardinal}边,{dist_phrase}。",
+             f"ó, {lp} {cp}biān, {dp}."),
+            (f"{lm_name}那边,往{cardinal}走,{dist_phrase}。",
+             f"{lp} nàbiān, wǎng {cp} zǒu, {dp}."),
+            (f"从{lm_name}往{cardinal},{dist_phrase}就到了。",
+             f"cóng {lp} wǎng {cp}, {dp} jiù dào le."),
+            (f"你到{lm_name}再往{cardinal}走,{dist_phrase}。",
+             f"nǐ dào {lp} zài wǎng {cp} zǒu, {dp}."),
+            (f"{lm_name}{cardinal}方向,{dist_phrase}。",
+             f"{lp} {cp} fāngxiàng, {dp}."),
         ]
     return random.choice(templates)
 
@@ -219,7 +237,6 @@ def update_selectable(w, text):
     w.config(state="readonly")
 
 
-# ---------------- app ----------------
 class App:
     def __init__(self, root):
         self.root = root
@@ -227,11 +244,12 @@ class App:
         root.configure(bg="#f0f0f0")
         root.resizable(False, False)
 
-        self.f_lg  = tkfont.Font(family="Arial", size=13, weight="bold")
-        self.f_sm  = tkfont.Font(family="Arial", size=9)
-        self.f_xs  = tkfont.Font(family="Arial", size=8)
-        self.f_q   = tkfont.Font(family="Arial", size=11, weight="bold")
-        self.f_btn = tkfont.Font(family="Arial", size=9, weight="bold")
+        self.f_lg      = tkfont.Font(family="Arial", size=12, weight="bold")
+        self.f_sm      = tkfont.Font(family="Arial", size=9)
+        self.f_xs      = tkfont.Font(family="Arial", size=8)
+        self.f_q       = tkfont.Font(family="Arial", size=11, weight="bold")
+        self.f_btn     = tkfont.Font(family="Arial", size=9, weight="bold")
+        self.f_py_tiny = tkfont.Font(family="Arial", size=7, slant="italic")
 
         canvas_w = MAP_W + 2*MARGIN
         canvas_h = MAP_H + 2*MARGIN
@@ -240,7 +258,7 @@ class App:
                                 highlightbackground="#aaa", takefocus=1)
         self.canvas.grid(row=0, column=0, padx=(8, 4), pady=8)
 
-        self.panel = tk.Frame(root, bg="#f0f0f0", width=400, height=canvas_h)
+        self.panel = tk.Frame(root, bg="#f0f0f0", width=410, height=canvas_h)
         self.panel.grid(row=0, column=1, sticky="ns", padx=(0, 8), pady=8)
         self.panel.grid_propagate(False)
 
@@ -252,16 +270,22 @@ class App:
     # ---------------- panel ----------------
     def _build_panel(self):
         p = self.panel
-        tk.Label(p, text="迷路旅行者", font=self.f_lg, bg="#f0f0f0").pack()
+        tk.Label(p, text="迷路旅行者 Mílù Lǚxíngzhě",
+                 font=self.f_lg, bg="#f0f0f0").pack()
 
+        # target (Chinese + pinyin)
         tf = tk.Frame(p, bg="#fff8e1", relief="solid", bd=1)
         tf.pack(fill="x", pady=4)
-        tk.Label(tf, text="目标 Target", font=self.f_xs,
+        tk.Label(tf, text="目标 Mùbiāo · Target", font=self.f_xs,
                  bg="#fff8e1", fg="#888").pack(anchor="w", padx=6, pady=(3, 0))
         self.target_entry = make_selectable(
             tf, "", font=self.f_q, bg="#fff8e1", fg="#000")
-        self.target_entry.pack(fill="x", padx=6, pady=(0, 4))
+        self.target_entry.pack(fill="x", padx=6)
+        self.target_py_entry = make_selectable(
+            tf, "", font=self.f_py_tiny, bg="#fff8e1", fg="#888")
+        self.target_py_entry.pack(fill="x", padx=6, pady=(0, 4))
 
+        # stamina + round (pinyin inline)
         sf = tk.Frame(p, bg="#f0f0f0")
         sf.pack(fill="x", pady=(2, 0))
         self.stamina_var = tk.StringVar(value="")
@@ -276,41 +300,57 @@ class App:
             sf, textvariable=self.round_var, font=self.f_sm,
             bg="#f0f0f0", readonlybackground="#f0f0f0", fg="#666",
             bd=0, highlightthickness=0, state="readonly",
-            cursor="xterm", takefocus=1, width=10, justify="right")
+            cursor="xterm", takefocus=1, width=22, justify="right")
         self.round_entry.pack(side="right")
 
         self.stamina_canvas = tk.Canvas(p, width=380, height=8,
                                         bg="#dddddd", highlightthickness=0)
         self.stamina_canvas.pack(fill="x", pady=(2, 4))
 
+        # ask button — kept original pinyin style
         tk.Button(p, text="问路  wènlù  —  ask a local",
                   font=self.f_btn, bg="#f39c12", fg="white",
                   activebackground="#e67e22", activeforeground="white",
                   command=self.ask).pack(fill="x", pady=2)
 
+        # landmarks — each cell is 2 lines: Chinese+coords / pinyin
         lmf = tk.Frame(p, bg="#f0f0f0")
         lmf.pack(fill="x", pady=3)
-        tk.Label(lmf, text="已知地点 Known landmarks (x, y)",
+        tk.Label(lmf, text="已知地点 Yǐzhī dìdiǎn · Known landmarks (x, y)",
                  font=self.f_xs, bg="#f0f0f0", fg="#666"
                  ).grid(row=0, column=0, columnspan=6, sticky="w", pady=(0, 2))
         self.lm_entries = {}
+        self.lm_py_entries = {}
         for i, (cn, py, en, color) in enumerate(LANDMARK_DEFS):
             r, c = i // 3 + 1, (i % 3) * 2
             tk.Canvas(lmf, width=10, height=10, bg=color,
                       highlightthickness=0).grid(
-                          row=r, column=c, padx=(2, 1), pady=1, sticky="w")
-            e = make_selectable(lmf, f"{cn} ?", font=self.f_xs, bg="#f0f0f0")
-            e.grid(row=r, column=c+1, padx=(0, 4), sticky="w")
+                          row=r, column=c, padx=(2, 1), pady=1, sticky="nw")
+            cell = tk.Frame(lmf, bg="#f0f0f0")
+            cell.grid(row=r, column=c+1, padx=(0, 4), pady=1, sticky="w")
+            e = make_selectable(cell, f"{cn} ?", font=self.f_xs, bg="#f0f0f0")
+            e.pack(anchor="w")
+            pe = make_selectable(cell, py, font=self.f_py_tiny,
+                                 bg="#f0f0f0", fg="#888")
+            pe.pack(anchor="w")
             self.lm_entries[cn] = e
+            self.lm_py_entries[cn] = pe
 
-        note = make_selectable(lmf,
-                               "餐厅 +50 / 酒店 +150 体力 (每回合一次)",
-                               font=self.f_xs, bg="#f0f0f0", fg="#888")
-        note.grid(row=4, column=0, columnspan=6, sticky="w", pady=(3, 0))
+        # recovery note (Chinese + pinyin)
+        nf = tk.Frame(lmf, bg="#f0f0f0")
+        nf.grid(row=4, column=0, columnspan=6, sticky="w", pady=(3, 0))
+        make_selectable(nf, "餐厅 +50 / 酒店 +150 体力 (每回合一次)",
+                        font=self.f_xs, bg="#f0f0f0", fg="#555"
+                        ).pack(anchor="w")
+        make_selectable(nf, "cāntīng +50 / jiǔdiàn +150 tǐlì "
+                            "(měi huíhé yī cì)",
+                        font=self.f_py_tiny, bg="#f0f0f0", fg="#888"
+                        ).pack(anchor="w")
 
+        # log
         lf = tk.Frame(p, bg="white", relief="solid", bd=1)
         lf.pack(fill="both", expand=True, pady=4)
-        self.log_widget = tk.Text(lf, wrap="word", height=7, font=self.f_sm,
+        self.log_widget = tk.Text(lf, wrap="word", height=5, font=self.f_sm,
                                   bg="white", bd=0, padx=6, pady=4,
                                   state="disabled", cursor="xterm",
                                   takefocus=1, insertwidth=0)
@@ -320,11 +360,14 @@ class App:
         self.log_widget.tag_config("local", foreground="#1f6feb")
         self.log_widget.tag_config("win",   foreground="#27ae60")
         self.log_widget.tag_config("err",   foreground="#c0392b")
+        self.log_widget.tag_config("py",    foreground="#999",
+                                   font=self.f_py_tiny)
 
-        tk.Button(p, text="复制记录 Copy log → clipboard",
+        tk.Button(p, text="复制记录 Fùzhì jìlù · Copy log to clipboard",
                   font=self.f_xs, command=self.copy_log
                   ).pack(fill="x", pady=(0, 3))
 
+        # movement grid — already pinyin-assisted (kept as-is)
         mf = tk.Frame(p, bg="#f0f0f0")
         mf.pack(fill="x", pady=2)
         for i in range(3):
@@ -337,7 +380,7 @@ class App:
         ]
         for key, r, c in layout:
             if key is None:
-                tk.Label(mf, text="你\nYOU", font=self.f_xs, bg="#f1c40f",
+                tk.Label(mf, text="你\nnǐ", font=self.f_xs, bg="#f1c40f",
                          relief="ridge", bd=1
                          ).grid(row=r, column=c, padx=1, pady=1, sticky="nsew")
             else:
@@ -347,7 +390,7 @@ class App:
                           command=lambda k=key: self.move(k)
                           ).grid(row=r, column=c, padx=1, pady=1, sticky="nsew")
 
-        tk.Button(p, text="重新开始 Restart",
+        tk.Button(p, text="重新开始 Chóngxīn kāishǐ · Restart",
                   font=self.f_sm, command=self.new_game
                   ).pack(fill="x", pady=(3, 0))
 
@@ -369,10 +412,14 @@ class App:
         self.hotel_used = False
 
         self.log_clear()
-        self.log(f"你迷路了。体力:{STAMINA} 步。", "sys")
-        self.log("按「问路」向当地人打听,再走过去。", "sys")
-        self.log("餐厅 +50,酒店 +150,每回合各一次。", "sys")
+        self.log(f"你迷路了。体力:{STAMINA} 步。", "sys",
+                 f"nǐ mílù le. tǐlì: {STAMINA} bù.")
+        self.log("按「问路」向当地人打听,再走过去。", "sys",
+                 "àn “wènlù” xiàng dāngdìrén dǎtīng, zài zǒu guòqù.")
+        self.log("餐厅 +50,酒店 +150,每回合各一次。", "sys",
+                 "cāntīng +50, jiǔdiàn +150, měi huíhé gè yī cì.")
         update_selectable(self.target_entry, self.destination_name[0])
+        update_selectable(self.target_py_entry, self.destination_name[1])
         self.update_fov()
         self.refresh_lm_labels()
         self.draw()
@@ -401,7 +448,8 @@ class App:
         if not (0 <= nx < GRID and 0 <= ny < GRID):
             return
         if (nx, ny) in self.obstacles_all:
-            self.log("前面是施工工地,过不去。", "sys")
+            self.log("前面是施工工地,过不去。", "sys",
+                     "qiánmiàn shì shīgōng gōngdì, guò bù qù.")
             return
         self.player = (nx, ny)
         self.stamina -= 1
@@ -424,17 +472,21 @@ class App:
                     add = min(REST_RECOVER, STAMINA - self.stamina)
                     self.stamina += add
                     self.rest_used = True
-                    self.log(f"在餐厅吃了点东西,体力 +{add}。", "win")
+                    self.log(f"在餐厅吃了点东西,体力 +{add}。", "win",
+                             f"zài cāntīng chī le diǎn dōngxi, tǐlì +{add}.")
             elif lm_name == "酒店" and not self.hotel_used:
                 if self.stamina < STAMINA:
                     add = min(HOTEL_RECOVER, STAMINA - self.stamina)
                     self.stamina += add
                     self.hotel_used = True
-                    self.log(f"在酒店休息了一会儿,体力 +{add}。", "win")
+                    self.log(f"在酒店休息了一会儿,体力 +{add}。", "win",
+                             f"zài jiǔdiàn xiūxi le yīhuìr, tǐlì +{add}.")
 
     def win_round(self):
         cn = self.destination_name[0]
-        self.log(f"找到了 {cn}。第 {self.round} 回合完成。", "win")
+        py = self.destination_name[1]
+        self.log(f"找到了 {cn}。第 {self.round} 回合完成。", "win",
+                 f"zhǎodào le {py}. dì {self.round} huíhé wánchéng.")
         self.round += 1
 
         used = {self.player, *self.landmarks.values()} | set(self.obstacles_all)
@@ -454,30 +506,37 @@ class App:
         self.rest_used = False
         self.hotel_used = False
         update_selectable(self.target_entry, self.destination_name[0])
+        update_selectable(self.target_py_entry, self.destination_name[1])
         self.draw()
         self.update_status()
-        self.log(f"新目标:{self.destination_name[0]}。", "sys")
+        self.log(f"新目标:{self.destination_name[0]}。", "sys",
+                 f"xīn mùbiāo: {self.destination_name[1]}.")
 
     def end_game(self):
         self.game_over = True
-        self.log("体力用完了。游戏结束。", "err")
-        self.log(f"你完成了 {self.round - 1} 个回合。", "sys")
+        self.log("体力用完了。游戏结束。", "err",
+                 "tǐlì yòng wán le. yóuxì jiéshù.")
+        self.log(f"你完成了 {self.round - 1} 个回合。", "sys",
+                 f"nǐ wánchéng le {self.round - 1} gè huíhé.")
 
     def ask(self):
         if self.game_over: return
         dest_cn = self.destination_name[0]
-        self.log(f"你:请问,{dest_cn}在哪里?", "me")
+        dest_py = self.destination_name[1]
+        self.log(f"你:请问,{dest_cn}在哪里?", "me",
+                 f"nǐ: qǐngwèn, {dest_py} zài nǎlǐ?")
         lm_name, lm_pos = min(
             self.landmarks.items(),
             key=lambda kv: chebyshev(kv[1], self.destination))
-        hint = make_local_hint(self.destination, lm_pos, lm_name)
-        self.log(f"当地人:「{hint}」", "local")
+        hint_cn, hint_py = make_local_hint(self.destination, lm_pos, lm_name)
+        self.log(f"当地人:「{hint_cn}」", "local",
+                 f"dāngdìrén: “{hint_py}”")
 
     def update_status(self):
         self.stamina_var.set(
-            f"体力 {self.stamina}/{STAMINA}    位置 ({self.player[0]}, "
-            f"{self.player[1]})")
-        self.round_var.set(f"第 {self.round} 回合")
+            f"体力 tǐlì {self.stamina}/{STAMINA}   位置 wèizhì "
+            f"({self.player[0]}, {self.player[1]})")
+        self.round_var.set(f"第 {self.round} 回合 (dì {self.round} huíhé)")
         self.stamina_canvas.update_idletasks()
         w = self.stamina_canvas.winfo_width() or 380
         frac = max(0, self.stamina) / STAMINA
@@ -544,7 +603,7 @@ class App:
         c.create_oval(px-5, py-5, px+5, py+5,
                       fill="#f1c40f", outline="#222", width=2)
 
-    # ---------------- input (arrow keys only) ----------------
+    # ---------------- input ----------------
     def on_key(self, event):
         if event.state & 0x4: return
         if event.state & 0x8: return
@@ -564,13 +623,15 @@ class App:
         if event.keysym in m:
             self.move(m[event.keysym])
 
-    # ---------------- log helpers ----------------
-    def log(self, text, tag):
+    # ---------------- log ----------------
+    def log(self, text, tag, pinyin=None):
         self.log_widget.config(state="normal")
         self.log_widget.insert("end", text + "\n", tag)
+        if pinyin:
+            self.log_widget.insert("end", f"   {pinyin}\n", "py")
         lines = int(self.log_widget.index("end-1c").split(".")[0])
-        if lines > 30:
-            self.log_widget.delete("1.0", f"{lines - 30}.0")
+        if lines > 60:
+            self.log_widget.delete("1.0", f"{lines - 60}.0")
         self.log_widget.see("end")
         self.log_widget.config(state="disabled")
 
