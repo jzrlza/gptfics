@@ -1,27 +1,22 @@
 #!/usr/bin/env python3
 """
-迷路旅行者 v4.3 — Lost Traveler.
+迷路旅行者 v4.4 — Lost Traveler.
 
 - FOV: 5×5 radius-2 square.
 - Max stamina 200. 酒店 +150, 餐厅 +50 (once per round each).
 - Arrow keys only; Ctrl / Alt / Shift ignored (Ctrl+C safe).
 - Asking logs your Chinese question first: 你:请问,博物馆在哪里?
 - Pinyin assist everywhere (static labels, coords, log entries).
-- Every text widget is selectable for copy → paste into translator.
-- **Landmarks are custom PNGs** from ./img_lost_traveler/, shown 3×3
-  cells, drawn in their signature color border. Logical hitbox is
-  still one cell. No Chinese text on the map — color is the hint.
-- World generation enforces:
-    * landmark ↔ landmark Chebyshev >= 3   (no 3×3 overlap)
-    * obstacle / destination ↔ landmark >= 2  (never on a 3×3 zone)
+- Landmarks are custom PNGs from ./img_lost_traveler/, shown 3×3
+  cells with a color border. Logical hitbox is still one cell.
+  No Chinese text on the map — color border is the hint.
+- World generation: landmarks pairwise Chebyshev >= 3;
+  obstacles / destinations >= 2 from every landmark.
+- **Vocabulary assist**: 地图 dìtú · map under the map canvas,
+  旅行 lǚxíng · travel under the movement controller.
 
 Requires Python 3 (tkinter built-in). Optional: Pillow for smooth
 image resize (otherwise integer subsample is used).
-
-Image folder layout (any of the three name forms per landmark):
-    img_lost_traveler/hotel.png  OR  酒店.png  OR  jiudian.png
-    img_lost_traveler/train_station.png  OR  火车站.png  OR  huochezhan.png
-    ...
 """
 
 import tkinter as tk
@@ -162,16 +157,10 @@ def bfs_from(start, obstacles):
     return dist
 
 def generate_world():
-    """Enforce spacing constraints:
-       - landmarks pairwise Chebyshev >= 3  (3×3 image zones never touch)
-       - obstacles and destination Chebyshev >= 2 from every landmark
-         (never inside a landmark's 3×3 zone)
-    """
     all_cells = [(x, y) for x in range(GRID) for y in range(GRID)]
     for _ in range(200):
         player = random.choice(all_cells)
 
-        # --- landmarks, pairwise >= 3 ---
         lm_cells = []
         avail = [c for c in all_cells if c != player]
         random.shuffle(avail)
@@ -183,7 +172,6 @@ def generate_world():
         if len(lm_cells) < N_LM:
             continue
 
-        # --- obstacles, >= 2 from every landmark ---
         obs_pool = [c for c in all_cells
                     if c != player
                     and c not in lm_cells
@@ -192,7 +180,6 @@ def generate_world():
             continue
         obs_cells = random.sample(obs_pool, N_OBS)
 
-        # --- destination, 5-30 BFS away, >= 2 from every landmark ---
         dist = bfs_from(player, obs_cells)
         used_all = {player, *lm_cells, *obs_cells}
         candidates = [c for c, d in dist.items()
@@ -256,11 +243,9 @@ def make_local_hint(dest, lm_pos, lm_name):
 
 
 def load_landmark_images():
-    """Load PNGs from ./img_lost_traveler/. Tries English, Chinese, pinyin
-    filenames. Resizes to 3×3 cells. Falls back gracefully to None."""
     images = {}
     base_dir = os.path.join(SCRIPT_DIR, "img_lost_traveler")
-    target = 3 * CELL   # 30 px
+    target = 3 * CELL
 
     for cn, py, en, _color in LANDMARK_DEFS:
         en_fn = en.lower().replace(" ", "_").replace("'", "") + ".png"
@@ -312,6 +297,8 @@ def make_selectable(parent, text="", font=None, bg="white", fg="black",
         w = tk.Entry(parent, font=font, bg=bg, fg=fg, bd=0,
                      highlightthickness=0, readonlybackground=bg,
                      cursor="xterm", takefocus=1)
+        if width is not None:
+            w.config(width=width)
         w.insert(0, text)
         w.config(state="readonly")
     return w
@@ -345,11 +332,17 @@ class App:
                                 highlightbackground="#aaa", takefocus=1)
         self.canvas.grid(row=0, column=0, padx=(8, 4), pady=8)
 
+        # vocabulary under the map
+        map_vocab = tk.Frame(root, bg="#f0f0f0")
+        map_vocab.grid(row=1, column=0, padx=(8, 4), pady=(0, 8), sticky="ew")
+        make_selectable(map_vocab, "地图 dìtú · map",
+                        font=self.f_sm, bg="#f0f0f0", fg="#555",
+                        width=18).pack(anchor="center")
+
         self.panel = tk.Frame(root, bg="#f0f0f0", width=410, height=canvas_h)
         self.panel.grid(row=0, column=1, sticky="ns", padx=(0, 8), pady=8)
         self.panel.grid_propagate(False)
 
-        # Load landmark images once; keep references so tk doesn't GC them.
         self.landmark_images = load_landmark_images()
 
         self._build_panel()
@@ -400,7 +393,6 @@ class App:
                   activebackground="#e67e22", activeforeground="white",
                   command=self.ask).pack(fill="x", pady=2)
 
-        # landmark table (now the legend for the map's color-border hint)
         lmf = tk.Frame(p, bg="#f0f0f0")
         lmf.pack(fill="x", pady=3)
         tk.Label(lmf, text="已知地点 Yǐzhī dìdiǎn · Known landmarks (x, y)",
@@ -473,6 +465,13 @@ class App:
                           bg="#3498db", fg="white", relief="raised", bd=1,
                           command=lambda k=key: self.move(k)
                           ).grid(row=r, column=c, padx=1, pady=1, sticky="nsew")
+
+        # vocabulary under the movement controller
+        ctrl_vocab = tk.Frame(p, bg="#f0f0f0")
+        ctrl_vocab.pack(fill="x", pady=(2, 0))
+        make_selectable(ctrl_vocab, "旅行 lǚxíng · travel",
+                        font=self.f_sm, bg="#f0f0f0", fg="#555",
+                        width=18).pack(anchor="center")
 
         tk.Button(p, text="重新开始 Chóngxīn kāishǐ · Restart",
                   font=self.f_sm, command=self.new_game
@@ -657,8 +656,7 @@ class App:
                            outline="#f1c40f", width=2, dash=(4, 2),
                            fill="#fffbe6", stipple="gray25")
 
-        # ---- landmarks: image + colored border, no text ----
-        half = 1.5 * CELL   # 3×3 cells centered on the landmark cell
+        half = 1.5 * CELL
         for cn, _, _, color in LANDMARK_DEFS:
             gx, gy = self.landmarks[cn]
             sx, sy = to_screen(gx, gy)
@@ -667,11 +665,9 @@ class App:
             if img is not None:
                 c.create_image(sx, sy, image=img, anchor="center")
             else:
-                # fallback: colored dot the same footprint as before
                 c.create_oval(sx-5, sy-5, sx+5, sy+5,
                               fill=color, outline="white", width=1)
 
-            # Border: solid for available, dashed for used recovery.
             is_used = ((cn == "餐厅" and self.rest_used) or
                        (cn == "酒店" and self.hotel_used))
             if is_used:
@@ -684,7 +680,6 @@ class App:
                                    sx + half, sy + half,
                                    outline=color, width=2, fill="")
 
-        # ---- obstacles ----
         for ox, oy in self.seen_obstacles:
             sx, sy = to_screen(ox, oy)
             r = 4
@@ -692,7 +687,6 @@ class App:
                              sx + r*0.9, sy + r*0.7,
                              fill="#f39c12", outline="#333", width=1)
 
-        # ---- destination star ----
         if self.dest_revealed:
             sx, sy = to_screen(*self.destination)
             r = 5
@@ -704,7 +698,6 @@ class App:
                 pts.append(sy - rad*math.sin(a))
             c.create_polygon(pts, fill="#e91e63", outline="#880e4f", width=1)
 
-        # ---- player ----
         c.create_oval(px-5, py-5, px+5, py+5,
                       fill="#f1c40f", outline="#222", width=2)
 
