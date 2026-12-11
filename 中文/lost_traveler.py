@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """
-迷路旅行者 v5.2 — Lost Traveler.
+迷路旅行者 v5.3 — Lost Traveler.
 
 - 8 unique destinations (one per type), shuffled into a mission order.
 - Destinations + landmarks use PNGs from ./img_lost_traveler/, drawn 3×3.
 - Visibility: 7-turn memory after sighting; visited = permanent (✓).
 - Reaching the current target advances the mission. All 8 visited → WIN.
-- Mission reward: +25 stamina (capped at 200), NOT a full reset.
-- **Nerfs**:
-    * 酒店 +150   → once per game (never resets)
-    * 医院 revive → once per game (never resets)
-    * 餐厅 +50    → 55-step cooldown after use
+- Mission reward: +25 stamina (capped at 200).
+- Cooldowns (steps, persist across missions):
+    * 餐厅 +50    → 55-step cooldown
+    * 酒店 +150   → 155-step cooldown
+    * 医院 revive → 155-step cooldown (respawn AT hospital, half stamina)
 - FOV: 5×5, radius-2 square.
-- Arrow keys only; Ctrl / Alt / Shift ignored (Ctrl+C safe).
+- Controls: arrow keys OR numpad (7 8 9 / 4 · 6 / 1 2 3).
+  Ctrl / Alt / Shift ignored (Ctrl+C safe).
 - Asking logs your Chinese question first: 你:请问,博物馆在哪里?
 - Pinyin assist everywhere. All text selectable for copy.
 - World gen: landmarks >= 3 from each other; destinations >= 3
@@ -44,17 +45,19 @@ MARGIN  = 30
 STAMINA = 200
 FOV_R   = 2
 N_LM    = 9
-N_OBS   = 3
+N_OBS   = 7
 MAP_W = GRID * CELL
 MAP_H = GRID * CELL
 
 REST_RECOVER    = 50
 HOTEL_RECOVER   = 150
 MISSION_REWARD  = 25
-REST_COOLDOWN   = 55            # << new: steps after restaurant use
+REST_COOLDOWN   = 55
+HOTEL_COOLDOWN  = 155      # << new
+REVIVE_COOLDOWN = 155      # << new
 REVIVE_RADIUS   = 10
 REVIVE_STAMINA  = STAMINA // 2
-DEST_MEMORY     = 7
+DEST_MEMORY     = 5
 
 CUTOFF_ANGLE = math.atan(0.3)   # ≈ 16.69°
 
@@ -360,7 +363,6 @@ class App:
             DESTINATIONS, base_dir, sprite_size)
 
         self._build_panel()
-        root.bind("<Key>", self.on_key)
         self.new_game()
         self.canvas.focus_set()
 
@@ -409,6 +411,7 @@ class App:
                   activebackground="#e67e22", activeforeground="white",
                   command=self.ask).pack(fill="x", pady=2)
 
+        # Landmark table (no hint notes — panel-hint text stays removed).
         lmf = tk.Frame(p, bg="#f0f0f0")
         lmf.pack(fill="x", pady=3)
         tk.Label(lmf, text="已知地点 Yǐzhī dìdiǎn · Known landmarks (x, y)",
@@ -428,9 +431,6 @@ class App:
                                  bg="#f0f0f0", fg="#888")
             pe.pack(anchor="w")
             self.lm_entries[cn] = e
-
-        nf = tk.Frame(lmf, bg="#f0f0f0")
-        nf.grid(row=4, column=0, columnspan=6, sticky="w", pady=(3, 0))
 
         lf = tk.Frame(p, bg="white", relief="solid", bd=1)
         lf.pack(fill="both", expand=True, pady=4)
@@ -507,22 +507,24 @@ class App:
         self.stamina = STAMINA
         self.game_over = False
         self.won = False
-        # <<< nerfs: hotel & revive are once per GAME; restaurant has cooldown
-        self.hotel_used = False
-        self.revive_used = False
-        self.rest_cooldown_until = -1
+        # Cooldowns persist across missions.
+        self.rest_cooldown_until   = -1
+        self.hotel_cooldown_until  = -1
+        self.revive_cooldown_until = -1
 
         self.log_clear()
         self.log(f"你迷路了。体力:{STAMINA} 步。共 8 个任务。", "sys",
                  f"nǐ mílù le. tǐlì: {STAMINA} bù. gòng 8 gè rènwu.")
         self.log("按「问路」向当地人打听,再走过去。", "sys",
                  "àn “wènlù” xiàng dāngdìrén dǎtīng, zài zǒu guòqù.")
-        self.log(f"餐厅 +50 (55步冷却),酒店 +150 (整局一次),"
-                 f"医院复活 (整局一次)。完成任务只 +{MISSION_REWARD}。",
-                 "sys",
-                 f"cāntīng +50 (55 bù lěngquè), jiǔdiàn +150 (zhěngjú "
-                 f"yī cì), yīyuàn fùhuó (zhěngjú yī cì). "
-                 f"wánchéng rènwu zhǐ +{MISSION_REWARD}.")
+        self.log(f"餐厅 +50 (55步冷却),酒店 +150 (155步冷却),"
+                 f"医院复活 (155步冷却)。完成任务 +25。", "sys",
+                 f"cāntīng +50 (55 bù lěngquè), jiǔdiàn +150 "
+                 f"(155 bù lěngquè), yīyuàn fùhuó (155 bù lěngquè). "
+                 f"wánchéng rènwu +{MISSION_REWARD}.")
+        self.log("方向键或数字键盘移动 (789 / 4 6 / 123)。", "sys",
+                 "fāngxiàngjiàn huò shùzì jiànpán yídòng "
+                 "(789 / 4 6 / 123).")
         self.log("目的地现身 7 回合,访问过永久可见。", "sys",
                  "mùdìdì xiànshēn 7 huíhé, fǎngwèn guò yǒngjiǔ kějiàn.")
 
@@ -543,14 +545,14 @@ class App:
             f"任务 {self.mission_idx + 1}/{len(self.mission_order)}")
 
     def refresh_lm_labels(self):
-        """Live landmark labels: coords + state (✓ used, N cooldown)."""
+        """Live landmark labels: coords + cooldown countdown if active."""
         for cn, _, _, _ in LANDMARK_DEFS:
             x, y = self.landmarks[cn]
             label = f"{cn} ({x},{y})"
-            if cn == "酒店" and self.hotel_used:
-                label += " ✓"
-            elif cn == "医院" and self.revive_used:
-                label += " ✓"
+            if cn == "酒店" and self.turn < self.hotel_cooldown_until:
+                label += f" {self.hotel_cooldown_until - self.turn}"
+            elif cn == "医院" and self.turn < self.revive_cooldown_until:
+                label += f" {self.revive_cooldown_until - self.turn}"
             elif cn == "餐厅" and self.turn < self.rest_cooldown_until:
                 label += f" {self.rest_cooldown_until - self.turn}"
             update_selectable(self.lm_entries[cn], label)
@@ -615,8 +617,8 @@ class App:
                 self.end_game()
 
     def try_revive(self):
-        """Once-per-GAME hospital revive. Respawn at hospital cell."""
-        if self.revive_used:
+        """Reusable hospital revive with cooldown. Respawn at hospital cell."""
+        if self.turn < self.revive_cooldown_until:
             return False
         hx, hy = self.landmarks["医院"]
         if chebyshev(self.player, (hx, hy)) > REVIVE_RADIUS:
@@ -624,19 +626,19 @@ class App:
 
         self.player = (hx, hy)
         self.stamina = REVIVE_STAMINA
-        self.revive_used = True
+        self.revive_cooldown_until = self.turn + REVIVE_COOLDOWN
 
         self.update_fov()
         self.draw()
         self.refresh_lm_labels()
         self.update_status()
 
-        self.log("医院就在附近,医生及时赶到!你被送回医院,体力恢复一半。"
-                 "(整局复活已用完)",
+        self.log(f"医院就在附近,医生及时赶到!你被送回医院,体力恢复一半。"
+                 f"({REVIVE_COOLDOWN} 步冷却)",
                  "revive",
-                 "yīyuàn jiù zài fùjìn, yīshēng jíshí gǎndào! "
-                 "nǐ bèi sònghuí yīyuàn, tǐlì huīfù yībàn. "
-                 "(zhěngjú fùhuó yǐ yòng wán)")
+                 f"yīyuàn jiù zài fùjìn, yīshēng jíshí gǎndào! "
+                 f"nǐ bèi sònghuí yīyuàn, tǐlì huīfù yībàn. "
+                 f"({REVIVE_COOLDOWN} bù lěngquè)")
         return True
 
     def check_recovery(self):
@@ -645,7 +647,6 @@ class App:
                 continue
 
             if lm_name == "餐厅":
-                # Available when turn >= rest_cooldown_until.
                 if self.turn >= self.rest_cooldown_until and self.stamina < STAMINA:
                     add = min(REST_RECOVER, STAMINA - self.stamina)
                     self.stamina += add
@@ -654,15 +655,15 @@ class App:
                              f"({REST_COOLDOWN} 步冷却)", "win",
                              f"zài cāntīng chī le diǎn dōngxi, tǐlì +{add}. "
                              f"({REST_COOLDOWN} bù lěngquè)")
-            elif lm_name == "酒店" and not self.hotel_used:
-                if self.stamina < STAMINA:
+            elif lm_name == "酒店":
+                if self.turn >= self.hotel_cooldown_until and self.stamina < STAMINA:
                     add = min(HOTEL_RECOVER, STAMINA - self.stamina)
                     self.stamina += add
-                    self.hotel_used = True
+                    self.hotel_cooldown_until = self.turn + HOTEL_COOLDOWN
                     self.log(f"在酒店休息了一会儿,体力 +{add}。"
-                             f"(整局一次已用完)", "win",
+                             f"({HOTEL_COOLDOWN} 步冷却)", "win",
                              f"zài jiǔdiàn xiūxi le yīhuìr, tǐlì +{add}. "
-                             f"(zhěngjú yī cì yǐ yòng wán)")
+                             f"({HOTEL_COOLDOWN} bù lěngquè)")
 
     def complete_mission(self):
         name = self.current_target_name
@@ -681,13 +682,11 @@ class App:
         self.mission_idx += 1
         self.current_target_name = self.mission_order[self.mission_idx]
 
-        # Mission reward: +25 stamina, capped at 200.
         old_stamina = self.stamina
         self.stamina = min(STAMINA, self.stamina + MISSION_REWARD)
         gained = self.stamina - old_stamina
 
-        # NO reset of hotel_used / revive_used / rest_cooldown_until —
-        # those are game-wide now.
+        # Cooldowns persist across missions — no resets here.
 
         self._refresh_target_panel()
         self.draw()
@@ -748,13 +747,19 @@ class App:
 
     def update_status(self):
         extra_parts = []
-        if not self.revive_used:
+        if self.turn >= self.revive_cooldown_until:
             hx, hy = self.landmarks["医院"]
             if chebyshev(self.player, (hx, hy)) <= REVIVE_RADIUS:
                 extra_parts.append("[复活可用]")
         if self.turn < self.rest_cooldown_until:
             extra_parts.append(
                 f"[餐厅冷却 {self.rest_cooldown_until - self.turn}]")
+        if self.turn < self.hotel_cooldown_until:
+            extra_parts.append(
+                f"[酒店冷却 {self.hotel_cooldown_until - self.turn}]")
+        if self.turn < self.revive_cooldown_until:
+            extra_parts.append(
+                f"[医院冷却 {self.revive_cooldown_until - self.turn}]")
         extra = ("   " + " ".join(extra_parts)) if extra_parts else ""
 
         self.stamina_var.set(
@@ -770,6 +775,18 @@ class App:
                                              fill=color, outline="")
 
     # ---------------- rendering ----------------
+    def _draw_cooldown_badge(self, c, sx, sy, half, color, remaining):
+        digits = len(str(remaining))
+        badge_w = 6 + 4 * digits
+        badge_h = 12
+        x1 = sx + half - badge_w - 1
+        y1 = sy - half + 2
+        c.create_rectangle(x1, y1, x1 + badge_w, y1 + badge_h,
+                           fill="white", outline=color, width=1)
+        c.create_text(x1 + badge_w / 2, y1 + badge_h / 2,
+                      text=str(remaining),
+                      font=("Arial", 6, "bold"), fill=color)
+
     def draw(self):
         c = self.canvas
         c.delete("all")
@@ -805,38 +822,31 @@ class App:
                 c.create_oval(sx-5, sy-5, sx+5, sy+5,
                               fill=color, outline="white", width=1)
 
-            # Border state:
-            #   hotel used  → dashed forever
-            #   restaurant cooldown → dashed
-            #   otherwise → solid
-            is_dashed = False
-            if cn == "酒店" and self.hotel_used:
-                is_dashed = True
-            elif cn == "餐厅" and self.turn < self.rest_cooldown_until:
-                is_dashed = True
+            # Cooldown state per landmark.
+            cooldown_until = -1
+            if cn == "酒店":
+                cooldown_until = self.hotel_cooldown_until
+            elif cn == "医院":
+                cooldown_until = self.revive_cooldown_until
+            elif cn == "餐厅":
+                cooldown_until = self.rest_cooldown_until
+            remaining = (cooldown_until - self.turn
+                         if cooldown_until > self.turn else 0)
 
-            if is_dashed:
+            if remaining > 0:
                 c.create_rectangle(sx - half, sy - half,
                                    sx + half, sy + half,
                                    outline=color, width=2,
                                    dash=(3, 2), fill="")
+                self._draw_cooldown_badge(c, sx, sy, half, color, remaining)
             else:
                 c.create_rectangle(sx - half, sy - half,
                                    sx + half, sy + half,
                                    outline=color, width=2, fill="")
 
-            # Restaurant cooldown number, top-right of the box
-            if cn == "餐厅" and self.turn < self.rest_cooldown_until:
-                remaining = self.rest_cooldown_until - self.turn
-                c.create_rectangle(sx + half - 16, sy - half + 2,
-                                   sx + half - 2, sy - half + 14,
-                                   fill="white", outline=color, width=1)
-                c.create_text(sx + half - 9, sy - half + 8,
-                              text=str(remaining),
-                              font=("Arial", 7, "bold"), fill=color)
-
             # Hospital revive-ready ring
-            if (cn == "医院" and not self.revive_used
+            if (cn == "医院"
+                    and self.turn >= self.revive_cooldown_until
                     and chebyshev((gx, gy), self.player) <= REVIVE_RADIUS):
                 r = half + 4
                 c.create_rectangle(sx - r, sy - r, sx + r, sy + r,
@@ -883,26 +893,6 @@ class App:
 
         c.create_oval(px-5, py-5, px+5, py+5,
                       fill="#f1c40f", outline="#222", width=2)
-
-    # ---------------- input ----------------
-    def on_key(self, event):
-        if event.state & 0x4: return
-        if event.state & 0x8: return
-        if event.state & 0x1: return
-        focused = self.root.focus_get()
-        try:
-            if isinstance(focused, tk.Text) and focused.tag_ranges("sel"):
-                return
-            if isinstance(focused, tk.Entry) and focused.selection_present():
-                return
-        except tk.TclError:
-            pass
-        if self.game_over:
-            return
-        m = {"Up": "up", "Down": "down",
-             "Left": "left", "Right": "right"}
-        if event.keysym in m:
-            self.move(m[event.keysym])
 
     # ---------------- log ----------------
     def log(self, text, tag, pinyin=None):
