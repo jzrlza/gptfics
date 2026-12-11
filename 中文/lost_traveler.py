@@ -41,7 +41,7 @@ LANDMARK_DEFS = [
     ("银行",   "yínháng",    "Bank",          "#2980b9"),
     ("公园",   "gōngyuán",   "Park",          "#8e44ad"),
     ("地铁站", "dìtiězhàn",  "Subway",        "#d35400"),
-    ("超市",   "chāoshì",    "Supermarket",   "#27ae60"),
+    ("博物馆", "bówùguǎn",   "Museum",        "#27ae60"),
     ("餐厅",   "cāntīng",    "Restaurant",    "#c0392b"),
     ("机场",   "jīchǎng",    "Airport",       "#34495e"),
 ]
@@ -49,7 +49,7 @@ LANDMARK_DEFS = [
 DESTINATIONS = [
     ("朋友家",   "péngyou jiā",    "Friend's House"),
     ("会议中心", "huìyì zhōngxīn", "Conference Center"),
-    ("博物馆",   "bówùguǎn",       "Museum"),
+    ("超市",     "chāoshì",        "Supermarket"),
     ("公司",     "gōngsī",         "Company Office"),
     ("同学家",   "tóngxué jiā",    "Classmate's House"),
     ("图书馆",   "túshūguǎn",      "Library"),
