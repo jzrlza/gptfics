@@ -363,6 +363,8 @@ private fun CookingCard(index: Int, dish: Cooking, vm: GameViewModel) {
         },
     ) {
         if (dish.mala) Label("🌶️ 麻辣 Málà", 12.sp, Red, bold = true)
+        val gain = item.hunger + if (dish.mala) MALA_BONUS_HUNGER else 0
+        Label("+$gain🍽️  +${item.thirst}💧", 12.sp, Teal, bold = true)
         if (ready) {
             Label("✅ 准备好了\nZhǔnbèi hǎo le", 12.sp, Green, bold = true)
         } else {

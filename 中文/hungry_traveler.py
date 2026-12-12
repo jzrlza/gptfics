@@ -750,6 +750,10 @@ class FoodGame:
             SL(card, "🌶️ 麻辣 Málà", font=("Microsoft YaHei", 10, "bold"),
                fg="#c0392b", bg=bg).pack(pady=(2, 0))
 
+        h_gain = item["hunger"] + (MALA_BONUS_HUNGER if mala else 0)
+        SL(card, f"+{h_gain}🍽️  +{item['thirst']}💧",
+           font=("Segoe UI", 9, "bold"), fg="#16a085", bg=bg).pack(pady=(4, 0))
+
         if ready:
             SL(card, "✅ 准备好了 Zhǔnbèi hǎo le",
                font=("Microsoft YaHei", 11, "bold"),
