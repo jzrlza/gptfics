@@ -10,9 +10,10 @@ private fun joinPy(a: String, b: String): String = when {
     else -> a + b
 }
 
-/** Chinese characters and pinyin for 1..100. */
+/** Chinese characters and pinyin for 0..100. */
 fun numToZhPy(n: Int): Phrase = when {
-    n < 1 || n > 100 -> Phrase("", "")
+    n < 0 || n > 100 -> Phrase("", "")
+    n == 0 -> Phrase("零", "líng")
     n == 100 -> Phrase("一百", "yībǎi")
     n < 10 -> Phrase(ZH_D[n], PY_D[n])
     n == 10 -> Phrase("十", "shí")

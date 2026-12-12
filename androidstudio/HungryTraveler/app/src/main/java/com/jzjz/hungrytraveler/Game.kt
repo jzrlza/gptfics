@@ -113,7 +113,7 @@ class Game(private val random: Random = Random.Default) {
     }
 
     fun setQty(key: String, value: Int) {
-        qty[key] = value.coerceIn(1, 5)
+        qty[key] = value.coerceIn(1, 6)
     }
 
     /** Returns a message when the player cannot afford even one. */
@@ -190,7 +190,7 @@ class Game(private val random: Random = Random.Default) {
             if (!confirmed) return ChangeResult.NeedConfirm(fine)
             money -= fine
         }
-        tick(hungerLoss = 5, thirstLoss = 5)
+        tick(hungerLoss = 5, thirstLoss = 5, minutes = 5)
         moveToNewPlace()
         return ChangeResult.Done
     }

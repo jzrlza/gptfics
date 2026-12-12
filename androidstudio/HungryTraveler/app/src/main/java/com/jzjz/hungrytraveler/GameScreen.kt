@@ -296,7 +296,7 @@ private fun ShopCard(entry: ShopEntry, ui: UiState, vm: GameViewModel) {
         bottom = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Label("数量\nShùliàng ", 12.sp, Grey)
-                Stepper(qty, 1..5) { vm.setQty(entry.key, it) }
+                Stepper(qty, 1..6) { vm.setQty(entry.key, it) }
             }
             if (entry.stock > 0) {
                 Label("库存 Kùcún: ${entry.stock}", 12.sp, Green)
@@ -550,9 +550,9 @@ private fun ChatBox(lines: List<ChatLine>) {
 private fun NumberHelper() {
     var number by rememberSaveable { mutableIntStateOf(1) }
     val zhPy = numToZhPy(number)
-    Panel("数字 Shùzì (1-100)") {
+    Panel("数字 Shùzì (0-100)") {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Stepper(number, 1..100) { number = it }
+            Stepper(number, 0..100) { number = it }
             Spacer(Modifier.width(12.dp))
             SelectionContainer {
                 Column {
@@ -564,7 +564,7 @@ private fun NumberHelper() {
         Slider(
             value = number.toFloat(),
             onValueChange = { number = it.roundToInt() },
-            valueRange = 1f..100f,
+            valueRange = 0f..100f,
         )
     }
 }

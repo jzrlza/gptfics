@@ -38,8 +38,10 @@ def _join_py(a, b):
 
 
 def num_to_zh_py(n):
-    if n < 1 or n > 100:
+    if n < 0 or n > 100:
         return "", ""
+    if n == 0:
+        return "零", "líng"
     if n == 100:
         return "一百", "yībǎi"
     if n < 10:
@@ -469,7 +471,7 @@ class FoodGame:
             n = self.num_var.get()
         except (tk.TclError, ValueError):
             return
-        n = max(1, min(100, n))
+        n = max(0, min(100, n))
         zh, py = num_to_zh_py(n)
         for attr, val in (
             ("num_display_num", f"{n}({py})"),
@@ -680,7 +682,7 @@ class FoodGame:
         qty_row.pack(side="bottom", pady=(3, 0))
         tk.Label(qty_row, text="数量 Shùliàng:", bg="white",
                  fg="#7f8c8d", font=("Microsoft YaHei", 9)).pack(side="left")
-        tk.Spinbox(qty_row, from_=1, to=5, textvariable=self._get_qty_var(key),
+        tk.Spinbox(qty_row, from_=1, to=6, textvariable=self._get_qty_var(key),
                    width=3, font=("Segoe UI", 10, "bold"),
                    justify="center", relief="solid", bd=1).pack(side="left", padx=(2, 0))
         return card
@@ -995,14 +997,14 @@ class FoodGame:
         num_card.pack(fill="x", padx=10, pady=(4, 15))
 
         SL(num_card,
-           "数字 Shùzì (1-100)",
+           "数字 Shùzì (0-100)",
            font=("Microsoft YaHei", 13, "bold"),
            fg="#2c3e50", bg="white", justify="left").pack(anchor="w")
 
         row = tk.Frame(num_card, bg="white")
         row.pack(anchor="w", pady=(10, 0))
 
-        tk.Spinbox(row, from_=1, to=100, textvariable=self.num_var,
+        tk.Spinbox(row, from_=0, to=100, textvariable=self.num_var,
                    width=5, font=("Segoe UI", 16, "bold"),
                    justify="center", relief="solid", bd=1).pack(side="left")
 
@@ -1171,7 +1173,7 @@ class FoodGame:
                     [("离开 Líkāi", True), ("取消 Qǔxiāo", False)]):
                 return
             self.money -= fine
-        self.tick(hunger_loss=5, thirst_loss=5, minutes=1)
+        self.tick(hunger_loss=5, thirst_loss=5, minutes=5)
         self._change_location_silent()
         self.refresh()
 
