@@ -322,7 +322,7 @@ def generate_shop(theme_key):
     for key in pool[:n]:
         lo, hi = ITEMS[key]["price"]
         price = round(random.uniform(lo, hi) * 2) / 2
-        stock = random.randint(1, 3)
+        stock = random.randint(1, 6)
         shop.append({"key": key, "price": price, "stock": stock})
     return shop
 
@@ -425,9 +425,9 @@ class FoodGame:
                 continue
             r = random.random()
             qty = 0
-            if r < 0.12:
-                qty = 2
-            elif r < 0.42:
+            if r < 0.08:
+                qty = random.randint(2, 3)
+            elif r < 0.22:
                 qty = 1
             if qty > 0:
                 actual = min(qty, si["stock"])
@@ -1085,8 +1085,8 @@ class FoodGame:
         if self.game_over: return
         self.tick(hunger_loss=1, thirst_loss=1, minutes=1)
         for si in self.shop_items:
-            if si["stock"] < 3 and random.random() < 0.40:
-                si["stock"] = min(3, si["stock"] + 1)
+            if si["stock"] < 6 and random.random() < 0.30:
+                si["stock"] = min(6, si["stock"] + 1)
         if random.random() < 0.10 and len(self.shop_items) < 6:
             theme = THEMES[self.current_theme]
             existing = {si["key"] for si in self.shop_items}
@@ -1103,7 +1103,7 @@ class FoodGame:
         if self.game_over: return
         self.tick(hunger_loss=15, thirst_loss=15, minutes=15)
         for si in self.shop_items:
-            si["stock"] = 3
+            si["stock"] = min(6, si["stock"] + random.randint(2,6))
         if random.random() < 0.40 and len(self.shop_items) < 6:
             theme = THEMES[self.current_theme]
             existing = {si["key"] for si in self.shop_items}
