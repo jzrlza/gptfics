@@ -158,21 +158,21 @@ private fun Playing(ui: UiState, vm: GameViewModel, modifier: Modifier) {
         Banner("🍽  $TITLE", Slate, Paper, 13.sp)
         Banner("${theme.emoji}  ${theme.zh}  ·  ${theme.py}  ·  ${theme.en}", Color(theme.color), Navy, 18.sp)
 
-        SectionTitle("菜单 Càidān · Menu")
+        SectionTitle("菜单 Càidān · Menu — 点击 Diǎnjī「买 Mǎi」购买 Gòumǎi")
         key(ui.themeKey) {
             CardRow {
                 ui.shop.forEach { key(it.key) { ShopCard(it, ui, vm) } }
             }
         }
 
-        SectionTitle("你的物品 Nǐ de wùpǐn · Your Items")
+        SectionTitle("你的物品 Nǐ de wùpǐn · Your Items — 未处理的订单 Wèi chǔlǐ de dìngdān · Pending Orders")
         if (ui.inventory.isEmpty()) {
             EmptyNote("（空）Kōng · Empty — 买些东西吧！ Mǎi xiē dōngxi ba · Buy something!")
         } else {
             CardRow { ui.inventory.forEach { InventoryCard(it, vm) } }
         }
 
-        SectionTitle("烹饪中 Pēngrèn zhōng · Cooking  (−1 min / turn)")
+        SectionTitle("烹饪中 Pēngrèn zhōng · Cooking — 每回合 Měi huíhé 减 jiǎn 1 分钟 fēnzhōng")
         if (ui.cooking.isEmpty()) {
             EmptyNote("（没有在煮的东西）Méiyǒu zài zhǔ de dōngxi · Nothing cooking.")
         } else {
@@ -196,13 +196,13 @@ private fun Actions(ui: UiState, vm: GameViewModel) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         ActionButton(
-            "⏳ 等 Děng 1 分钟 · Wait 1 min",
+            "⏳ 等 Děng 1 分钟 Fēnzhōng · Wait 1 min",
             "-1🍽️ / -1💧 · random restock",
             Orange,
             vm::waitShort,
         )
         ActionButton(
-            "⏳ 等 Děng 15 分钟 · Wait 15 min",
+            "⏳ 等 Děng 15 分钟 Fēnzhōng · Wait 15 min",
             "-15🍽️ / -15💧 · guaranteed restock",
             Amber,
             vm::waitLong,
@@ -294,7 +294,7 @@ private fun ShopCard(entry: ShopEntry, ui: UiState, vm: GameViewModel) {
         key = entry.key,
         bottom = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Label("数量 ", 12.sp, Grey)
+                Label("数量\nShùliàng ", 12.sp, Grey)
                 Stepper(qty, 1..5) { vm.setQty(entry.key, it) }
             }
             if (entry.stock > 0) {
@@ -305,12 +305,12 @@ private fun ShopCard(entry: ShopEntry, ui: UiState, vm: GameViewModel) {
             } else {
                 Label("缺货 Quēhuò · Sold Out", 12.sp, Red, bold = true)
                 Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-                    Text("缺货 Sold Out")
+                    Text("缺货 Quēhuò · Sold Out", fontSize = 12.sp)
                 }
             }
         },
     ) {
-        if (item.prep > 0) Label("🔥 需 Xū ${item.prep} 回合 · ${item.prep} turns", 11.sp, Red, bold = true)
+        if (item.prep > 0) Label("🔥 需 Xū ${item.prep} 回合 Huíhé · ${item.prep} turns", 11.sp, Red, bold = true)
         Label(yuan(entry.price + if (mala) MALA_PRICE else 0.0), 16.sp, Red, bold = true)
         if (entry.key in MALA_ITEMS) {
             Row(
@@ -356,7 +356,7 @@ private fun CookingCard(index: Int, dish: Cooking, vm: GameViewModel) {
                 }
             } else {
                 Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-                    Text("⏳ 烹饪中 Cooking", fontSize = 12.sp)
+                    Text("⏳ 烹饪中 Pēngrèn zhōng", fontSize = 12.sp)
                 }
             }
         },
@@ -365,7 +365,7 @@ private fun CookingCard(index: Int, dish: Cooking, vm: GameViewModel) {
         if (ready) {
             Label("✅ 准备好了\nZhǔnbèi hǎo le · Ready!", 12.sp, Green, bold = true)
         } else {
-            Label("⏳ 还需 Hái xū ${dish.remaining} 回合\n${dish.remaining} turns", 12.sp, Orange, bold = true)
+            Label("⏳ 还需 Hái xū ${dish.remaining} 回合 Huíhé\n${dish.remaining} turns", 12.sp, Orange, bold = true)
         }
     }
 }
@@ -465,16 +465,31 @@ private fun EmptyNote(text: String) {
 
 @Composable
 private fun Help() {
-    Text(
-        "每回合 Turn = −1 饥饿 / −1 口渴 / +1 分钟.  " +
-                "需准备的食物会进入「烹饪中」，归 0 后才能吃.  " +
-                "麻辣 Málà +2¥ (+5🍽️).  其他顾客会买走一些商品.  " +
-                "每存活 $PAYOUT_EVERY 分钟，美食视频收入 📹 +$INCOME_MIN~$INCOME_MAX¥.  " +
-                "饥饿或口渴到 0 → 游戏结束 GAME OVER.",
-        Modifier.padding(horizontal = 14.dp),
-        color = Grey,
-        fontSize = 12.sp,
+    val rules = listOf(
+        Phrase(
+            "每回合：饥饿 −1，口渴 −1，时间 +1 分钟。",
+            "Měi huíhé: jī'è −1, kǒukě −1, shíjiān +1 fēnzhōng.",
+        ),
+        Phrase(
+            "需要准备的食物会进入「烹饪中」，倒数到 0 才能吃。",
+            "Xūyào zhǔnbèi de shíwù huì jìnrù “pēngrèn zhōng”, dàoshǔ dào líng cái néng chī.",
+        ),
+        Phrase("麻辣 +2¥，饥饿 +5。", "Málà +2¥, jī'è +5."),
+        Phrase("其他顾客每回合会买走一些商品。", "Qítā gùkè měi huíhé huì mǎi zǒu yīxiē shāngpǐn."),
+        Phrase(
+            "每存活 $PAYOUT_EVERY 分钟，美食视频收入 📹 $INCOME_MIN~$INCOME_MAX¥。",
+            "Měi cúnhuó $PAYOUT_EVERY fēnzhōng, měishí shìpín shōurù $INCOME_MIN~$INCOME_MAX yuán.",
+        ),
+        Phrase("饥饿或口渴到 0，游戏结束。", "Jī'è huò kǒukě dào líng, yóuxì jiéshù."),
     )
+    Panel("提示 Tíshì · Hints") {
+        rules.forEach { rule ->
+            Column {
+                Text(rule.zh, color = Navy, fontSize = 13.sp)
+                Text(rule.py, color = Grey, fontSize = 12.sp, fontStyle = FontStyle.Italic)
+            }
+        }
+    }
 }
 
 @Composable
@@ -497,7 +512,7 @@ private fun Panel(title: String, content: @Composable ColumnScope.() -> Unit) {
 private fun ChatBox(lines: List<ChatLine>) {
     val scroll = rememberScrollState()
     LaunchedEffect(scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
-    Panel("聊天 Liáotiān · Chat") {
+    Panel("聊天 Liáotiān · Chat — 顾客 Gùkè / 你 Nǐ / 老板 Lǎobǎn") {
         SelectionContainer {
             Column(
                 Modifier.fillMaxWidth().height(200.dp).verticalScroll(scroll),
@@ -563,11 +578,11 @@ private fun GameOver(ui: UiState, onRestart: () -> Unit, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Label(TITLE, 14.sp, Slate, bold = true)
-        Label("游戏结束\nYóuxì jiéshù · GAME OVER", 28.sp, Red, bold = true)
+        Label("游戏结束\nYóuxì jiéshù\nGAME OVER", 28.sp, Red, bold = true)
         Label("你因${zh}倒下了。\nNǐ yīn $py dǎoxià le.", 18.sp, Navy)
         Label("You collapsed from $en.", 14.sp, Grey)
-        Label("存活时间 Time Survived: ${ui.time} 分钟", 15.sp, Navy, bold = true)
-        Label("剩余金钱 Money Left: ${yuan(ui.money)}", 15.sp, Teal, bold = true)
+        Label("存活时间 Cúnhuó shíjiān · Time Survived\n${ui.time} 分钟 fēnzhōng", 15.sp, Navy, bold = true)
+        Label("剩余金钱 Shèngyú jīnqián · Money Left\n${yuan(ui.money)}", 15.sp, Teal, bold = true)
         GameButton(Green, onRestart) {
             Text("重新开始 Chóngxīn kāishǐ · Restart", fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
@@ -582,21 +597,22 @@ private fun Dialogs(vm: GameViewModel) {
             onDismissRequest = vm::dismissDialog,
             title = { Text(dialog.title) },
             text = { Text(dialog.text) },
-            confirmButton = { TextButton(onClick = vm::dismissDialog) { Text("好的 OK") } },
+            confirmButton = { TextButton(onClick = vm::dismissDialog) { Text("好的 Hǎo de") } },
         )
         is GameDialog.ConfirmLeave -> AlertDialog(
             onDismissRequest = vm::dismissDialog,
             title = { Text("换地方 Huàn dìfang · Change Location") },
             text = {
                 Text(
-                    "你有未处理的订单。罚款: ${dialog.fine}¥\n\n" +
-                            "You have pending orders. Fine: ${dialog.fine}¥\n\n离开吗？ · Leave anyway?"
+                    "你有未处理的订单。罚款: ${dialog.fine}¥\n" +
+                            "Nǐ yǒu wèi chǔlǐ de dìngdān. Fákuǎn: ${dialog.fine} yuán.\n\n" +
+                            "You have pending orders. Fine: ${dialog.fine}¥\n\n离开吗？ Líkāi ma? · Leave anyway?"
                 )
             },
             confirmButton = {
-                TextButton(onClick = { vm.changeLocation(confirmed = true) }) { Text("离开 Leave") }
+                TextButton(onClick = { vm.changeLocation(confirmed = true) }) { Text("离开 Líkāi") }
             },
-            dismissButton = { TextButton(onClick = vm::dismissDialog) { Text("取消 Cancel") } },
+            dismissButton = { TextButton(onClick = vm::dismissDialog) { Text("取消 Qǔxiāo") } },
         )
     }
 }

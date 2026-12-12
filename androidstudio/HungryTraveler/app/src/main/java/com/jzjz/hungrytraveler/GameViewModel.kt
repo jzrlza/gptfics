@@ -46,8 +46,9 @@ class GameViewModel : ViewModel() {
             is ChangeResult.CannotAfford -> GameDialog.Message(
                 "罚款 Fákuǎn · Fine",
                 "你有未处理的订单，需要支付罚款 ${result.fine}¥，但你钱不够。\n" +
-                    "You have pending orders and the fine is ${result.fine}¥, " +
-                    "but you can't afford it.\n\n先把你的东西吃掉吧！ · Eat your items first!",
+                        "Nǐ yǒu wèi chǔlǐ de dìngdān, xūyào zhīfù fákuǎn ${result.fine} yuán, dàn nǐ qián bùgòu.\n" +
+                        "You have pending orders and the fine is ${result.fine}¥, " +
+                        "but you can't afford it.\n\n先把你的东西吃掉吧！\nXiān bǎ nǐ de dōngxi chī diào ba! · Eat your items first!",
             )
         }
     }
