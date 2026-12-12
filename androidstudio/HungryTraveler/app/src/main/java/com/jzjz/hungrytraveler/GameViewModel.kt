@@ -35,7 +35,7 @@ class GameViewModel : ViewModel() {
 
     fun buy(key: String) = act {
         buy(key)?.let {
-            dialog = GameDialog.Message("钱不够 Qián bù gòu · Not Enough Money", it)
+            dialog = GameDialog.Message("钱不够 Qián bù gòu", it)
         }
     }
 
@@ -44,11 +44,10 @@ class GameViewModel : ViewModel() {
             is ChangeResult.Done -> null
             is ChangeResult.NeedConfirm -> GameDialog.ConfirmLeave(result.fine)
             is ChangeResult.CannotAfford -> GameDialog.Message(
-                "罚款 Fákuǎn · Fine",
-                "你有未处理的订单，需要支付罚款 ${result.fine}¥，但你钱不够。\n" +
-                        "Nǐ yǒu wèi chǔlǐ de dìngdān, xūyào zhīfù fákuǎn ${result.fine} yuán, dàn nǐ qián bùgòu.\n" +
-                        "You have pending orders and the fine is ${result.fine}¥, " +
-                        "but you can't afford it.\n\n先把你的东西吃掉吧！\nXiān bǎ nǐ de dōngxi chī diào ba! · Eat your items first!",
+                "罚款 Fákuǎn",
+                "你有未处理的订单，需要支付罚款 ${result.fine}¥，但你的钱不够。先把东西吃掉吧！\n" +
+                        "Nǐ yǒu wèi chǔlǐ de dìngdān, xūyào zhīfù fákuǎn ${result.fine} yuán, " +
+                        "dàn nǐ de qián bù gòu. Xiān bǎ dōngxi chī diào ba!",
             )
         }
     }

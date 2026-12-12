@@ -128,8 +128,8 @@ class Game(private val random: Random = Random.Default) {
         var count = min(qty[key] ?: 1, entry.stock)
         count = min(count, (money / unit).toInt())
         if (count <= 0) {
-            return "你需要 Nǐ xūyào ${yuan(unit)}，但你只有 dàn nǐ zhǐyǒu ${yuan(money)}.\n" +
-                "You need ${yuan(unit)} but only have ${yuan(money)}."
+            return "你需要 ${yuan(unit)}，但你只有 ${yuan(money)}。\n" +
+                    "Nǐ xūyào ${yuan(unit)}, dàn nǐ zhǐyǒu ${yuan(money)}."
         }
 
         shop[index] = entry.copy(stock = entry.stock - count)
