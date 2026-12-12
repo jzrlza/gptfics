@@ -353,6 +353,8 @@ class FoodGame:
         self.inventory = []
         self.cooking = []
         self.game_over = False
+        self.next_payout = 60
+        self.last_income = 0
         self.current_theme = None
         self.shop_items = []
         self.mala_vars = {}
@@ -448,6 +450,21 @@ class FoodGame:
             self.hunger = max(0.0, self.hunger)
             self.thirst = max(0.0, self.thirst)
             self.game_over = True
+        else:
+            self._pay_content_income()
+
+    def _pay_content_income(self):
+        while self.time >= self.next_payout:
+            amount = random.randint(40, 70)
+            self.money += amount
+            self.last_income += amount
+            self.next_payout += 60
+            zh, py = num_to_zh_py(amount)
+            self.chat_log.append((
+                "收入 Shōurù",
+                f"你的美食旅行视频赚了{zh}元！",
+                f"Nǐ de měishí lǚxíng shìpín zhuànle {py} yuán!"))
+            self._trim_chat()
 
     # ---------- NUMBER HELPER ----------
     def _on_num_change(self, *args):
@@ -498,18 +515,19 @@ class FoodGame:
                 return
             wrap._lw = w
             wrap._lc = len(children)
-            x = 0; y = 0; row_h = 0
             for child in children:
                 child.update_idletasks()
-                cw = child.winfo_reqwidth()
-                ch = child.winfo_reqheight()
+            cw = max((c.winfo_reqwidth() for c in children), default=0)
+            ch = max((c.winfo_reqheight() for c in children), default=0)
+            x = 0; y = 0; row_h = 0
+            for child in children:
                 if x + cw > w and x > 0:
                     x = 0
                     y += row_h + 6
                     row_h = 0
-                child.place(x=x, y=y)
+                child.place(x=x, y=y, width=cw, height=ch)
                 x += cw + 6
-                row_h = max(row_h, ch)
+                row_h = ch
             total = (y + row_h) if children else 0
             if wrap.winfo_height() != total:
                 wrap.configure(height=total)
@@ -548,8 +566,9 @@ class FoodGame:
 
         mf = tk.Frame(header, bg="#2c3e50")
         mf.pack(side="left", padx=15, pady=8)
-        SL(mf, "💰 钱 Qián · Money", font=("Segoe UI", 10),
-           fg="#ecf0f1", bg="#2c3e50", justify="left").pack(anchor="w")
+        self.money_title = SL(mf, "💰 钱 Qián · Money", font=("Segoe UI", 10),
+           fg="#ecf0f1", bg="#2c3e50", justify="left")
+        self.money_title.pack(anchor="w")
         self.money_label = SL(mf, f"{self.money:.1f}¥",
                               font=("Segoe UI", 22, "bold"),
                               fg="#f1c40f", bg="#2c3e50", justify="left", pad=6)
@@ -652,29 +671,31 @@ class FoodGame:
                            command=lambda k=key: self._on_mala_toggle(k)
                            ).pack(pady=(2, 0))
 
-        qty_row = tk.Frame(card, bg="white")
-        qty_row.pack(pady=(3, 0))
-        tk.Label(qty_row, text="数量 Shùliàng:", bg="white",
-                 fg="#7f8c8d", font=("Microsoft YaHei", 9)).pack(side="left")
-        tk.Spinbox(qty_row, from_=1, to=5, textvariable=self._get_qty_var(key),
-                   width=3, font=("Segoe UI", 10, "bold"),
-                   justify="center", relief="solid", bd=1).pack(side="left", padx=(2, 0))
-
         if stock > 0:
-            SL(card, f"库存 Kùcún · Stock: {stock}",
-               font=("Microsoft YaHei", 9), fg="#27ae60", bg="white").pack(pady=(3, 0))
             tk.Button(card, text="买 Mǎi · Buy",
                       font=("Microsoft YaHei", 10, "bold"),
                       bg="#27ae60", fg="white", activebackground="#2ecc71",
                       relief="flat", cursor="hand2",
                       command=lambda k=key, p=base_price: self.buy(k, p)).pack(
-                          fill="x", padx=4, pady=4)
+                          side="bottom", fill="x", padx=4, pady=4)
+            SL(card, f"库存 Kùcún · Stock: {stock}",
+               font=("Microsoft YaHei", 9), fg="#27ae60", bg="white").pack(
+                   side="bottom", pady=(3, 0))
         else:
+            tk.Button(card, text="缺货 Sold Out", state="disabled",
+                      font=("Microsoft YaHei", 10)).pack(
+                          side="bottom", fill="x", padx=4, pady=4)
             SL(card, "缺货 Quēhuò · Sold Out",
                font=("Microsoft YaHei", 10, "bold"),
-               fg="#e74c3c", bg="white").pack(pady=(2, 0))
-            tk.Button(card, text="缺货 Sold Out", state="disabled",
-                      font=("Microsoft YaHei", 10)).pack(fill="x", padx=4, pady=4)
+               fg="#e74c3c", bg="white").pack(side="bottom", pady=(2, 0))
+
+        qty_row = tk.Frame(card, bg="white")
+        qty_row.pack(side="bottom", pady=(3, 0))
+        tk.Label(qty_row, text="数量 Shùliàng:", bg="white",
+                 fg="#7f8c8d", font=("Microsoft YaHei", 9)).pack(side="left")
+        tk.Spinbox(qty_row, from_=1, to=5, textvariable=self._get_qty_var(key),
+                   width=3, font=("Segoe UI", 10, "bold"),
+                   justify="center", relief="solid", bd=1).pack(side="left", padx=(2, 0))
         return card
 
     def make_inventory_card(self, parent, key, count, mala):
@@ -715,7 +736,7 @@ class FoodGame:
                   bg="#16a085", fg="white", activebackground="#1abc9c",
                   relief="flat", cursor="hand2",
                   command=lambda k=key, m=mala: self.eat_inventory(k, m)).pack(
-                      fill="x", padx=4, pady=4)
+                      side="bottom", fill="x", padx=4, pady=4)
         return card
 
     def make_cooking_card(self, parent, idx, cook):
@@ -756,20 +777,25 @@ class FoodGame:
                       bg="#16a085", fg="white", activebackground="#1abc9c",
                       relief="flat", cursor="hand2",
                       command=lambda i=idx: self.eat_cooking(i)).pack(
-                          fill="x", padx=4, pady=4)
+                          side="bottom", fill="x", padx=4, pady=4)
         else:
             SL(card, f"⏳ 还需 Hái xū {remaining} 回合 Huíhé · {remaining} turns",
                font=("Microsoft YaHei", 10, "bold"),
                fg="#e67e22", bg=bg).pack(pady=(6, 0))
             tk.Button(card, text="⏳ 烹饪中 Pēngrèn zhōng · Cooking",
                       state="disabled",
-                      font=("Microsoft YaHei", 10)).pack(fill="x", padx=4, pady=4)
+                      font=("Microsoft YaHei", 10)).pack(side="bottom", fill="x", padx=4, pady=4)
         return card
 
     # ---------- REFRESH ----------
     def refresh(self, reset_scroll=False):
         self.money_label.set_text(f"{self.money:.1f}¥")
         self.time_label.set_text(str(self.time))
+        title = "💰 钱 Qián · Money"
+        if self.last_income:
+            title += f"  📹 +{self.last_income}¥"
+            self.last_income = 0
+        self.money_title.set_text(title)
 
         w = 210
         hp = max(0, min(100, self.hunger))
@@ -825,7 +851,7 @@ class FoodGame:
         shop_inner = self.make_hscroll(self.content)
         for si in self.shop_items:
             self.make_shop_card(shop_inner, si["key"], si["price"], si["stock"]).pack(
-                side="left", padx=5, pady=4, anchor="n")
+                side="left", padx=5, pady=4, fill="y")
 
         SL(self.content,
            "你的物品 Nǐ de wùpǐn · Your Items   —   未处理的订单 Wèi chǔlǐ de dìngdān · Pending Orders",
@@ -843,7 +869,7 @@ class FoodGame:
             counts = Counter((inv["key"], inv.get("mala", False)) for inv in self.inventory)
             for (key, mala), n in counts.items():
                 self.make_inventory_card(inv_inner, key, n, mala).pack(
-                    side="left", padx=5, pady=4, anchor="n")
+                    side="left", padx=5, pady=4, fill="y")
 
         SL(self.content,
            "烹饪中 Pēngrèn zhōng · Cooking   —   每回合 Měi huíhé 减 Jiǎn 1 分钟 Fēnzhōng · −1 min per turn",
@@ -861,7 +887,7 @@ class FoodGame:
             cook_inner = self.make_hscroll(self.content)
             for idx, c in enumerate(self.cooking):
                 self.make_cooking_card(cook_inner, idx, c).pack(
-                    side="left", padx=5, pady=4, anchor="n")
+                    side="left", padx=5, pady=4, fill="y")
 
         btn_wrap = tk.Frame(self.content, bg="#ecf0f1", height=50)
         btn_wrap.pack(fill="x", padx=10, pady=15)
@@ -904,6 +930,7 @@ class FoodGame:
            "需准备的食物 Xū zhǔnbèi de shíwù 会自动进入「烹饪中 Pēngrèn zhōng」并倒数，归 0 后才能吃 Cái néng chī.  "
            "麻辣 Málà +2¥ (+5🍽️).  "
            "其他顾客 Qítā gùkè 每回合 Měi huíhé 会买走一些商品 Huì mǎi zǒu yīxiē shāngpǐn.  "
+           "每存活 60 分钟 fēnzhōng，美食视频收入 📹 +50~100¥.  "
            "饥饿或口渴到 0 → 游戏结束 Yóuxì jiéshù · GAME OVER.",
            font=("Microsoft YaHei", 9), fg="#7f8c8d", bg="#ecf0f1",
            justify="left").pack(anchor="w", padx=20, pady=(0, 8))
@@ -947,6 +974,9 @@ class FoodGame:
         chat_widget.tag_configure("speaker_boss",
                                   foreground="#27ae60",
                                   font=("Microsoft YaHei", 10, "bold"))
+        chat_widget.tag_configure("speaker_income",
+                                  foreground="#d68910",
+                                  font=("Microsoft YaHei", 10, "bold"))
         chat_widget.tag_configure("speaker_you",
                                   foreground="#2980b9",
                                   font=("Microsoft YaHei", 10, "bold"))
@@ -963,6 +993,8 @@ class FoodGame:
             for speaker, zh, py in self.chat_log[-30:]:
                 if "顾客" in speaker:
                     tag = "speaker_customer"
+                elif "收入" in speaker:
+                    tag = "speaker_income"
                 elif "你" in speaker:
                     tag = "speaker_you"
                 else:
