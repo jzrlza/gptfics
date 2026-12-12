@@ -10,11 +10,12 @@ private fun joinPy(a: String, b: String): String = when {
     else -> a + b
 }
 
-/** Chinese characters and pinyin for 0..100. */
+/** Chinese characters and pinyin for 0..1000. */
 fun numToZhPy(n: Int): Phrase = when {
-    n < 0 || n > 100 -> Phrase("", "")
+    n < 0 || n > 1000 -> Phrase("", "")
     n == 0 -> Phrase("零", "líng")
-    n == 100 -> Phrase("一百", "yībǎi")
+    n == 1000 -> Phrase("一千", "yīqiān")
+    n >= 100 -> hundredsToZhPy(n)
     n < 10 -> Phrase(ZH_D[n], PY_D[n])
     n == 10 -> Phrase("十", "shí")
     n < 20 -> Phrase("十" + ZH_D[n - 10], joinPy("shí", PY_D[n - 10]))
@@ -22,6 +23,19 @@ fun numToZhPy(n: Int): Phrase = when {
         ZH_D[n / 10] + "十" + ZH_D[n % 10],
         joinPy(joinPy(PY_D[n / 10], "shí"), PY_D[n % 10]),
     )
+}
+
+private fun hundredsToZhPy(n: Int): Phrase {
+    val zh = ZH_D[n / 100] + "百"
+    val py = PY_D[n / 100] + "bǎi"
+    val rest = n % 100
+    if (rest == 0) return Phrase(zh, py)
+    val tail = numToZhPy(rest)
+    return when {
+        rest < 10 -> Phrase(zh + "零" + tail.zh, "$py líng ${tail.py}") // 105 = 一百零五
+        rest < 20 -> Phrase(zh + "一" + tail.zh, "$py ${joinPy("yī", tail.py)}") // 115 = 一百一十五
+        else -> Phrase(zh + tail.zh, "$py ${tail.py}")
+    }
 }
 
 /** Before a measure word, 2 is 两 liǎng. */

@@ -38,12 +38,23 @@ def _join_py(a, b):
 
 
 def num_to_zh_py(n):
-    if n < 0 or n > 100:
+    if n < 0 or n > 1000:
         return "", ""
     if n == 0:
         return "零", "líng"
-    if n == 100:
-        return "一百", "yībǎi"
+    if n == 1000:
+        return "一千", "yīqiān"
+    if n >= 100:
+        hundreds, rest = divmod(n, 100)
+        zh, py = _ZH_D[hundreds] + "百", _PY_D[hundreds] + "bǎi"
+        if rest == 0:
+            return zh, py
+        rest_zh, rest_py = num_to_zh_py(rest)
+        if rest < 10:                      # 105 = 一百零五
+            rest_zh, rest_py = "零" + rest_zh, "líng " + rest_py
+        elif rest < 20:                    # 115 = 一百一十五
+            rest_zh, rest_py = "一" + rest_zh, _join_py("yī", rest_py)
+        return zh + rest_zh, f"{py} {rest_py}"
     if n < 10:
         return _ZH_D[n], _PY_D[n]
     if n == 10:
@@ -331,7 +342,7 @@ class FoodGame:
         self.root.minsize(800, 600)
         self.image_cache = {}
 
-        self.num_var = tk.IntVar(master=root, value=1)
+        self.num_var = tk.IntVar(master=root, value=0)
         self.num_var.trace_add("write", self._on_num_change)
 
         self.init_state()
@@ -471,7 +482,7 @@ class FoodGame:
             n = self.num_var.get()
         except (tk.TclError, ValueError):
             return
-        n = max(0, min(100, n))
+        n = max(0, min(1000, n))
         zh, py = num_to_zh_py(n)
         for attr, val in (
             ("num_display_num", f"{n}({py})"),
@@ -997,14 +1008,14 @@ class FoodGame:
         num_card.pack(fill="x", padx=10, pady=(4, 15))
 
         SL(num_card,
-           "数字 Shùzì (0-100)",
+           "数字 Shùzì (0-1000)",
            font=("Microsoft YaHei", 13, "bold"),
            fg="#2c3e50", bg="white", justify="left").pack(anchor="w")
 
         row = tk.Frame(num_card, bg="white")
         row.pack(anchor="w", pady=(10, 0))
 
-        tk.Spinbox(row, from_=0, to=100, textvariable=self.num_var,
+        tk.Spinbox(row, from_=0, to=1000, textvariable=self.num_var,
                    width=5, font=("Segoe UI", 16, "bold"),
                    justify="center", relief="solid", bd=1).pack(side="left")
 

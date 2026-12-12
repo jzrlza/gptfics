@@ -379,7 +379,7 @@ private fun Stepper(value: Int, range: IntRange, onChange: (Int) -> Unit) {
         StepKey("−", value > range.first) { onChange(value - 1) }
         Text(
             "$value",
-            Modifier.width(32.dp),
+            Modifier.width(44.dp),
             color = Navy,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
@@ -548,11 +548,11 @@ private fun ChatBox(lines: List<ChatLine>) {
 
 @Composable
 private fun NumberHelper() {
-    var number by rememberSaveable { mutableIntStateOf(1) }
+    var number by rememberSaveable { mutableIntStateOf(0) }
     val zhPy = numToZhPy(number)
-    Panel("数字 Shùzì (0-100)") {
+    Panel("数字 Shùzì (0-1000)") {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Stepper(number, 0..100) { number = it }
+            Stepper(number, 0..1000) { number = it }
             Spacer(Modifier.width(12.dp))
             SelectionContainer {
                 Column {
@@ -564,8 +564,18 @@ private fun NumberHelper() {
         Slider(
             value = number.toFloat(),
             onValueChange = { number = it.roundToInt() },
-            valueRange = 0f..100f,
+            valueRange = 0f..1000f,
         )
+        // The slider is coarse over 1000 numbers, so these jump by exact amounts.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(-100, -10, 10, 100).forEach { step ->
+                GameButton(
+                    Slate,
+                    { number = (number + step).coerceIn(0, 1000) },
+                    Modifier.weight(1f),
+                ) { Text(if (step > 0) "+$step" else "$step") }
+            }
+        }
     }
 }
 
