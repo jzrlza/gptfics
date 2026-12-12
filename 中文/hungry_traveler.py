@@ -1103,7 +1103,7 @@ class FoodGame:
         if self.game_over: return
         self.tick(hunger_loss=15, thirst_loss=15, minutes=15)
         for si in self.shop_items:
-            si["stock"] = min(6, si["stock"] + random.randint(2,6))
+            si["stock"] = min(6, si["stock"] + random.randint(1,4))
         if random.random() < 0.40 and len(self.shop_items) < 6:
             theme = THEMES[self.current_theme]
             existing = {si["key"] for si in self.shop_items}
