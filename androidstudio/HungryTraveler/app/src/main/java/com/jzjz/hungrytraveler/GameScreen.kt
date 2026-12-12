@@ -182,9 +182,9 @@ private fun Playing(ui: UiState, vm: GameViewModel, modifier: Modifier) {
         }
 
         Actions(ui, vm)
-        Help()
         ChatBox(ui.chat)
         NumberHelper()
+        Help()
     }
 }
 
