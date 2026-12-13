@@ -114,6 +114,10 @@ val CATEGORIES = listOf(
                 chinese = "开通True漫游", pinyin = "kāi tōng True màn yóu",
                 thai = "เปิดใช้งานโรมมิ่ง True",
             ),
+            Item("Bubble Translator", "take image photo or screenshot and translate from image",
+                chinese = "悬浮球翻译", pinyin = "xuán fú qiú fān yì",
+                thai = "ตัวแปลภาษาแบบบับเบิล (แปลจากรูปภาพ)",
+            ),
         )
     ),
     Category(
