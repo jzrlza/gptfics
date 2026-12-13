@@ -93,11 +93,17 @@ val CATEGORIES = listOf(
     Category(
         "Health", listOf(
             Item("Personal medication box (4 nights)", "...."),
-            Item("Betadine", "..."),
-            Item("Liquiplast", "..."),
-            Item("Vicks", "..."),
-            Item("Cleansing Alcohol pad", "for washing hands and wash wounds"),
+            Item("Betadine", "anti-germs in wounds"),
+            Item("Liquiplast", "plaster liquid"),
+            Item("Vicks", "against running nose, use at throat area"),
+            Item("Cleansing Alcohol pad : Alsoff", "for washing hands and wash wounds"),
             Item("Heat pad", "for heating, consumable"),
+            Item("Anti-Stomacheache : Carbon (non liquid)", "..."),
+            Item("Anti-Stomacheache : Minerals (non liquid)", "5-6 pieces, mix with water, dip slowly"),
+            Item("Anti-Cough : Difflam", "..."),
+            Item("Anti-Cough : Difflam", "..."),
+            Item("Anti-Fever : Tylenol (non-liquid)", "..."),
+            Item("Anti-Allergy : Bilexten", "ยาแก้แพ้ ทุกอย่าง ผิวหนัง ผื่น หายใจ ขี้มูก หายใจไม่ออก กินเช้า แล้วทาวิก แพ้อาหาร คลื่นไส้ ท้องเสีย (ต้องกินเกลือแร่ผสมน้ำด้วย)"),
         )
     ),
     Category(
