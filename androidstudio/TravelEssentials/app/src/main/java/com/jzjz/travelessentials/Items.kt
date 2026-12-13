@@ -32,47 +32,50 @@ val CATEGORIES = listOf(
             Item(
                 "Passport",
                 "Check the expiry date: many countries require 6 months of validity.\n" +
-                    "Keep a photo of the ID page on your phone.",
+                        "Keep a photo of the ID page on your phone.",
                 listOf(R.drawable.passport, R.drawable.passport_2),
             ),
-            Item("Tickets and bookings", "Flights, hotel and transport. Save offline copies."),
-            Item("Travel insurance", "Keep the policy number and emergency phone number with you."),
+            Item("640 yuan cash", "..."),
         )
     ),
     Category(
         "Electronics", listOf(
             Item(
-                "Power bank",
-                "Carry it in your cabin bag, never in checked luggage.\n" +
-                    "Check your airline's capacity limit.",
-                listOf(R.drawable.power_bank, R.drawable.power_bank_2),
-            ),
-            Item(
                 "Universal adapter",
                 "Set the plug type for your destination before you need it.",
                 listOf(R.drawable.adapter, R.drawable.adapter_2, R.drawable.adapter_3),
             ),
-            Item("Phone and charger", "Include the cable."),
+            Item("Phone", "..."),
+            Item("Super Fast Charger", "..."),
+            Item("Normal Charger", "..."),
         )
     ),
     Category(
         "Toiletries", listOf(
-            Item("Toothbrush and toothpaste"),
-            Item("Liquids bag", "For cabin bags: containers up to 100 ml in one clear bag (rules vary by airport)."),
-            Item("Sunscreen"),
+            Item("Toothbrush and toothpaste in a box", "..."),
+            Item("Bidet"),
+            Item("Handkerchief"),
         )
     ),
     Category(
         "Clothing", listOf(
-            Item("Light jacket", "Useful on planes and in air-conditioned rooms."),
-            Item("Comfortable shoes"),
-            Item("Socks and underwear"),
+            Item("Anti-Snow Shoe-wear", "..."),
+            Item("Strong Winter Shoe"),
+            Item("Wool Sock"),
+            Item("Layer 0 shirt : t-shirt"),
+            Item("Layer 1 Shirt : Heatteach clothing"),
+            Item("Layer 2 Shirt :"),
+            Item("Layer 3 Shirt :"),
+            Item("Layer 4 Shirt :"),
+            Item("Layer 5 Shirt :"),
         )
     ),
     Category(
         "Health", listOf(
-            Item("Personal medication", "Keep it in original packaging, in your cabin bag."),
-            Item("First aid kit", "Plasters, painkiller, antiseptic wipes."),
+            Item("Personal medication box (4 nights)", "...."),
+            Item("Betadine", "..."),
+            Item("Liquiplast", "..."),
+            Item("Vicks", "..."),
         )
     ),
 )
