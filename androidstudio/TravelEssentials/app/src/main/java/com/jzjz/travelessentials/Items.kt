@@ -75,7 +75,7 @@ val CATEGORIES = listOf(
     ),
     Category(
         "Toiletries", listOf(
-            Item("Toothbrush and toothpaste in a box", "..."),
+            Item("Toothbrush and toothpaste in a box", "...", listOf(R.drawable.toothbrush_paste_kit),),
             Item("Bidet", "....", listOf(R.drawable.bidet),),
             Item("Handkerchief", "...."),
         )
@@ -111,13 +111,13 @@ val CATEGORIES = listOf(
             Item("Vicks", "against running nose, use at throat area", listOf(R.drawable.vicks),),
             Item("Cleansing Alcohol pad : Alsoff", "for washing hands and wash wounds", listOf(R.drawable.cleansing_alcohol_pad_alsoff),),
             Item("Warm pad", "for heating, consumable", listOf(R.drawable.warm_pad),),
-            Item("Anti-Stomacheache : Carbon (non liquid)", "..."),
-            Item("Anti-Stomacheache : Minerals (non liquid)", "5-6 pieces, mix with water, dip slowly"),
+            Item("Anti-Stomachache : Carbon (non liquid)", "...", listOf(R.drawable.stomachache_carbon),),
             Item("Anti-Cough : Difflam", "...", listOf(R.drawable.cough_difflam),),
-            Item("Anti-Fever : Tylenol (non-liquid)", "..."),
+            Item("Anti-Fever : Tylenol (non-liquid)", "...", listOf(R.drawable.fever_tylenol),),
             Item("Anti-Allergy : Bilexten", "ยาแก้แพ้ ทุกอย่าง ผิวหนัง ผื่น หายใจ ขี้มูก หายใจไม่ออก กินเช้า แล้วทาวิก แพ้อาหาร คลื่นไส้ ท้องเสีย (ต้องกินเกลือแร่ผสมน้ำด้วย)",
                 listOf(R.drawable.allergy_bilexten),),
             Item("Anti-exhaust : Voltaren", "...", listOf(R.drawable.exhaust_voltaren_1, R.drawable.exhaust_voltaren_2),),
+            Item("Anti-headache : Inhaler", "...", listOf(R.drawable.inhaler)),
         )
     ),
     Category(
