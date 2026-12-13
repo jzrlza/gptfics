@@ -40,7 +40,7 @@ val CATEGORIES = listOf(
                 listOf(R.drawable.yuan),
             ),
             Item("Normal Wallet local baht cash", "just in case"),
-            Item("YouTrip Cayrd",
+            Item("YouTrip Card",
                 "A card for Youtrip app topup and cash out in overseas.",
                 listOf(R.drawable.youtrip),
             ),
