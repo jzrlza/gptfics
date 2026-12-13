@@ -36,6 +36,8 @@ val CATEGORIES = listOf(
                 listOf(R.drawable.passport, R.drawable.passport_2),
             ),
             Item("640 yuan cash", "..."),
+            Item("Normal Wallet local baht cash", "just in case"),
+            Item("YouTrip Card", "..."),
         )
     ),
     Category(
@@ -46,8 +48,18 @@ val CATEGORIES = listOf(
                 listOf(R.drawable.adapter, R.drawable.adapter_2, R.drawable.adapter_3),
             ),
             Item("Phone", "..."),
-            Item("Super Fast Charger", "..."),
-            Item("Normal Charger", "..."),
+            Item("Super Fast Phone Charger", "..."),
+            Item("Normal Phone Charger", "..."),
+            Item("Mini-Fan", "..."),
+            Item("Mini-Fan Charger", "..."),
+        )
+    ),
+    Category(
+        "Applications", listOf(
+            Item("WeChat", "..."),
+            Item("YouTrip", "..."),
+            Item("Alipay", "..."),
+            Item("True : Roaming Activation", "..."),
         )
     ),
     Category(
@@ -59,15 +71,22 @@ val CATEGORIES = listOf(
     ),
     Category(
         "Clothing", listOf(
+            Item("Swing bag", "for carry items mid trip"),
             Item("Anti-Snow Shoe-wear", "..."),
             Item("Strong Winter Shoe"),
-            Item("Wool Sock"),
+            Item("Wool Socks x5 pairs"),
             Item("Layer 0 shirt : t-shirt"),
             Item("Layer 1 Shirt : Heatteach clothing"),
             Item("Layer 2 Shirt :"),
             Item("Layer 3 Shirt :"),
             Item("Layer 4 Shirt :"),
             Item("Layer 5 Shirt :"),
+            Item("Layer 1 pants : Heatteach clothing"),
+            Item("Layer 2 pants : jeans"),
+            Item("Feet heater", "just in case it is too cold"),
+            Item("Winter Beanie", "headwear"),
+            Item("Winter Gloves", "handwear"),
+            Item("Sunglasses", "for sunlight at the mountains"),
         )
     ),
     Category(
@@ -76,6 +95,8 @@ val CATEGORIES = listOf(
             Item("Betadine", "..."),
             Item("Liquiplast", "..."),
             Item("Vicks", "..."),
+            Item("Cleansing Alcohol pad", "for washing hands and wash wounds"),
+            Item("Heat pad", "for heating, consumable"),
         )
     ),
 )
