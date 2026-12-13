@@ -64,7 +64,21 @@ import kotlinx.coroutines.withContext
 private const val PREFS = "packing"
 private const val PACKED = "packed"
 
-private fun keyOf(category: Category, item: Item) = "${category.name}/${item.name}"
+private data class Entry(val key: String, val category: Category, val item: Item)
+
+// Every item gets a unique key. A repeated name becomes "name#2", "name#3",
+// because two rows with the same key would crash the list.
+private val ENTRIES: List<Entry> = buildList {
+    val seen = mutableMapOf<String, Int>()
+    CATEGORIES.forEach { category ->
+        category.items.forEach { item ->
+            val base = "${category.name}/${item.name}"
+            val number = (seen[base] ?: 0) + 1
+            seen[base] = number
+            add(Entry(if (number == 1) base else "$base#$number", category, item))
+        }
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -99,9 +113,7 @@ fun TravelApp() {
     var query by rememberSaveable { mutableStateOf("") }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }  // null = all
 
-    val open = CATEGORIES
-        .flatMap { category -> category.items.map { category to it } }
-        .firstOrNull { (category, item) -> keyOf(category, item) == openKey }
+    val open = ENTRIES.firstOrNull { it.key == openKey }
 
     Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
         val modifier = Modifier.padding(innerPadding)
@@ -118,11 +130,10 @@ fun TravelApp() {
                 modifier = modifier,
             )
         } else {
-            val (category, item) = open
-            val key = keyOf(category, item)
+            val key = open.key
             BackHandler { openKey = null }
             DetailScreen(
-                item = item,
+                item = open.item,
                 isPacked = key in packed,
                 onToggle = { toggle(key) },
                 onBack = { openKey = null },
@@ -145,21 +156,19 @@ fun ListScreen(
     modifier: Modifier = Modifier,
 ) {
     var confirmClear by remember { mutableStateOf(false) }
-    val total = CATEGORIES.sumOf { it.items.size }
-    val done = CATEGORIES.sumOf { c -> c.items.count { keyOf(c, it) in packed } }
+    val total = ENTRIES.size
+    val done = ENTRIES.count { it.key in packed }
     val selected = CATEGORIES.firstOrNull { it.name == chosen }
     val search = query.trim()
 
     // A search looks through every category.
-    val visible = CATEGORIES
-        .filter { search.isNotEmpty() || selected == null || it == selected }
-        .map { category ->
-            category to category.items.filter {
-                it.name.contains(search, ignoreCase = true) ||
-                        it.description.contains(search, ignoreCase = true)
-            }
+    val visible = ENTRIES
+        .filter { search.isNotEmpty() || selected == null || it.category.name == selected.name }
+        .filter {
+            it.item.name.contains(search, ignoreCase = true) ||
+                    it.item.description.contains(search, ignoreCase = true)
         }
-        .filter { (_, items) -> items.isNotEmpty() }
+        .groupBy { it.category.name }
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -200,7 +209,7 @@ fun ListScreen(
                 )
             }
             items(CATEGORIES) { category ->
-                val count = category.items.count { keyOf(category, it) in packed }
+                val count = ENTRIES.count { it.category.name == category.name && it.key in packed }
                 FilterChip(
                     selected = category == selected,
                     onClick = { onChoose(category.name) },
@@ -213,22 +222,21 @@ fun ListScreen(
             if (visible.isEmpty()) {
                 item { Text("No matching items", modifier = Modifier.padding(16.dp)) }
             }
-            visible.forEach { (category, list) ->
-                item(key = "header:${category.name}") {
+            visible.forEach { (categoryName, list) ->
+                item(key = "header:$categoryName") {
                     Text(
-                        category.name,
+                        categoryName,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
                     )
                 }
-                items(list, key = { keyOf(category, it) }) { item ->
-                    val key = keyOf(category, item)
+                items(list, key = { it.key }) { entry ->
                     ItemRow(
-                        item = item,
-                        isPacked = key in packed,
-                        onToggle = { onToggle(key) },
-                        onOpen = { onOpen(key) },
+                        item = entry.item,
+                        isPacked = entry.key in packed,
+                        onToggle = { onToggle(entry.key) },
+                        onOpen = { onOpen(entry.key) },
                     )
                 }
             }
