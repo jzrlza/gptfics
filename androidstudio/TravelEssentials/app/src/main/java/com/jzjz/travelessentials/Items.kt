@@ -33,11 +33,15 @@ val CATEGORIES = listOf(
                 "Passport",
                 "Check the expiry date: many countries require 6 months of validity.\n" +
                         "Keep a photo of the ID page on your phone.",
-                listOf(R.drawable.passport, R.drawable.passport_2),
+                listOf(R.drawable.passport),
             ),
-            Item("640 yuan cash", "..."),
+            Item("640 yuan cash",
+                "...",
+                listOf(R.drawable.yuan),),
             Item("Normal Wallet local baht cash", "just in case"),
-            Item("YouTrip Card", "..."),
+            Item("YouTrip Card",
+                "...",
+                listOf(R.drawable.youtrip),),
         )
     ),
     Category(
