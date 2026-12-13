@@ -12,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,6 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
@@ -297,6 +299,11 @@ fun DetailScreen(
         Text(item.name, style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(12.dp))
 
+        if (item.chinese.isNotEmpty() || item.thai.isNotEmpty()) {
+            NameCard(item)
+            Spacer(Modifier.height(12.dp))
+        }
+
         if (item.images.isNotEmpty()) {
             ImageGallery(item)
             Spacer(Modifier.height(12.dp))
@@ -306,6 +313,26 @@ fun DetailScreen(
         Spacer(Modifier.height(24.dp))
         Button(onClick = onToggle, modifier = Modifier.fillMaxWidth()) {
             Text(if (isPacked) "Unpack" else "Mark as packed")
+        }
+    }
+}
+
+/** Chinese name, pinyin and Thai. Long-press to copy. */
+@Composable
+private fun NameCard(item: Item) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        SelectionContainer {
+            Column(modifier = Modifier.padding(16.dp)) {
+                if (item.chinese.isNotEmpty()) {
+                    Text(item.chinese, style = MaterialTheme.typography.headlineMedium)
+                }
+                if (item.pinyin.isNotEmpty()) {
+                    Text(item.pinyin, color = MaterialTheme.colorScheme.primary)
+                }
+                if (item.thai.isNotEmpty()) {
+                    Text(item.thai, style = MaterialTheme.typography.titleMedium)
+                }
+            }
         }
     }
 }
