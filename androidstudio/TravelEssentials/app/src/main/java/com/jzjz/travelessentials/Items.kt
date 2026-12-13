@@ -87,6 +87,7 @@ val CATEGORIES = listOf(
             Item("Winter Beanie", "headwear"),
             Item("Winter Gloves", "handwear"),
             Item("Sunglasses", "for sunlight at the mountains"),
+            Item("Belt"),
         )
     ),
     Category(
@@ -97,6 +98,11 @@ val CATEGORIES = listOf(
             Item("Vicks", "..."),
             Item("Cleansing Alcohol pad", "for washing hands and wash wounds"),
             Item("Heat pad", "for heating, consumable"),
+        )
+    ),
+    Category(
+        "Misc.", listOf(
+            Item("Luggage", "..."),
         )
     ),
 )
