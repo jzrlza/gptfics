@@ -213,6 +213,14 @@ val CATEGORIES = listOf(
                 chinese = "腰带", pinyin = "yāo dài",
                 thai = "เข็มขัด",
             ),
+            Item("Underwear",
+                chinese = "内衣裤", pinyin = "nèi yī kù",
+                thai = "ชุดชั้นใน",
+            ),
+            Item("Sleep pants",
+                chinese = "睡裤", pinyin = "shuì kù",
+                thai = "กางเกงนอน",
+            ),
         )
     ),
     Category(
