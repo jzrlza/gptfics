@@ -307,7 +307,7 @@ val CATEGORIES = listOf(
                 chinese = "行李箱", pinyin = "xíng li xiāng",
                 thai = "กระเป๋าเดินทาง",
             ),
-            Item("Luggage Strap with Combination Lock", "สายรัดกระเป๋า holds bag, password = 585",
+            Item("Luggage Strap with Combination Lock", "สายรัดกระเป๋า holds bag, how to use is witin the images, + rainbow one, password = 585",
                 listOf(R.drawable.lug_strap_step1, R.drawable.lug_strap_step2, R.drawable.lug_strap_step3, R.drawable.lug_strap_step4,
                     R.drawable.lug_strap_step5, R.drawable.lug_strap_step6, R.drawable.lug_strap_step7, R.drawable.lug_strap_step8,
                     R.drawable.lug_strap_step9, R.drawable.lug_strap_step10, R.drawable.lug_strap_step11, R.drawable.lug_strap_step12,
