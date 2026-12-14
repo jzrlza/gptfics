@@ -1,27 +1,24 @@
 #!/usr/bin/env python3
 """
-逃难者 v1.0 — Disaster Dodger.
+逃难者 v1.1 — Disaster Dodger.
 
-- Avoid disasters! Each has a 3×3 kill zone (Chebyshev ≤ 1).
-- 12 disasters per map: typhoon, tornado, robbers, gangsters,
-  car crash (moving) + volcano, earthquake, robber's den,
-  site collapse (static).
-- 8 landmarks: 3 restaurants, 3 hotels, 2 hospitals. Hidden until
-  within FOV, forgotten after 7 turns out of FOV, then hidden again.
-- FOV: 7×7 (radius 3).
+- 9 landmarks (1 each, ALL visible from start):
+  酒店 火车站 医院 银行 公园 地铁站 博物馆 餐厅 机场.
+- 12 disasters: typhoon, tornado, robbers×2, gangsters×2,
+  car crash×2, volcano, earthquake, robber's den, site collapse.
+- Each disaster has a 3×3 kill zone (Chebyshev ≤ 1).
+- Disasters visible only within 7×7 FOV of player.
+- Ask local (问路): warns about disasters within 20 cells of player,
+  each described relative to its nearest landmark.
 - Score = turns survived. Endless survival.
-- Global cooldowns per type: restaurant +50/55cd, hotel +150/155cd,
-  hospital revive (teleport, half stamina)/155cd.
-- All text has pinyin; selectable for copy.
-
-Requires Python 3 (tkinter built-in). Optional: Pillow for image resize.
+- Recovery: restaurant +50/55cd, hotel +150/155cd,
+  hospital revive/155cd (teleport to hospital, half stamina).
+- All text pinyin-tagged; selectable for copy.
 """
 
 import tkinter as tk
 from tkinter import font as tkfont
-from collections import deque
 import random
-import math
 import os
 
 try:
@@ -36,8 +33,8 @@ GRID    = 60
 CELL    = 10
 MARGIN  = 30
 STAMINA = 200
-FOV_R   = 3           # 7×7 visibility (close to "6×6")
-REVEAL_MEMORY = 7     # turns a landmark stays visible after leaving FOV
+FOV_R   = 3
+WARN_RADIUS = 20
 
 REST_RECOVER    = 50
 HOTEL_RECOVER   = 150
@@ -50,25 +47,28 @@ REVIVE_STAMINA  = STAMINA // 2
 MAP_W = GRID * CELL
 MAP_H = GRID * CELL
 
-# Landmarks (type, pinyin, english, color, drawable, count)
 LANDMARK_DEFS = [
-    ("酒店", "jiǔdiàn", "Hotel",      "#3498db", "hotel",      3),
-    ("医院", "yīyuàn",  "Hospital",   "#16a085", "hospital",   2),
-    ("餐厅", "cāntīng", "Restaurant", "#27ae60", "restaurant", 3),
+    ("酒店",   "jiǔdiàn",    "Hotel",         "#e74c3c", "hotel"),
+    ("火车站", "huǒchēzhàn", "Train Station", "#f39c12", "train_station"),
+    ("医院",   "yīyuàn",     "Hospital",      "#16a085", "hospital"),
+    ("银行",   "yínháng",    "Bank",          "#2980b9", "bank"),
+    ("公园",   "gōngyuán",   "Park",          "#27ae60", "park"),
+    ("地铁站", "dìtiězhàn",  "Subway",        "#d35400", "subway"),
+    ("博物馆", "bówùguǎn",   "Museum",        "#8e44ad", "museum"),
+    ("餐厅",   "cāntīng",    "Restaurant",    "#c0392b", "restaurant"),
+    ("机场",   "jīchǎng",    "Airport",       "#34495e", "airport"),
 ]
 
-# Disasters (type, pinyin, english, color, drawable, moving, speed)
-# speed = moves every N turns (0 = static)
 DISASTER_DEFS = [
-    ("台风",   "táifēng",        "Typhoon",      "#2980b9", "typhoon",        True,  3),
-    ("龙卷风", "lóngjuǎnfēng",   "Tornado",      "#7f8c8d", "tornado",        True,  2),
-    ("强盗",   "qiángdào",       "Robber",       "#8e44ad", "robber",         True,  4),
-    ("黑帮",   "hēibāng",        "Gangster",     "#2c3e50", "gangster",       True,  4),
-    ("车祸",   "chēhuò",         "Car Crash",    "#e67e22", "car_crash",      True,  1),
-    ("火山",   "huǒshān",        "Volcano",      "#c0392b", "volcano",        False, 0),
-    ("地震",   "dìzhèn",         "Earthquake",   "#7f8c8d", "earthquake",     False, 0),
-    ("贼窝",   "zéiwō",          "Robber's Den", "#8e44ad", "robbers_den",    False, 0),
-    ("工地塌方", "gōngdì tāfāng", "Site Collapse","#f39c12", "site_collapse",  False, 0),
+    ("台风",     "táifēng",        "Typhoon",       "#2980b9", "typhoon",       True,  3),
+    ("龙卷风",   "lóngjuǎnfēng",   "Tornado",       "#7f8c8d", "tornado",       True,  2),
+    ("强盗",     "qiángdào",       "Robber",        "#8e44ad", "robber",        True,  4),
+    ("黑帮",     "hēibāng",        "Gangster",      "#2c3e50", "gangster",      True,  4),
+    ("车祸",     "chēhuò",         "Car Crash",     "#e67e22", "car_crash",     True,  1),
+    ("火山",     "huǒshān",        "Volcano",       "#c0392b", "volcano",       False, 0),
+    ("地震",     "dìzhèn",         "Earthquake",    "#7f8c8d", "earthquake",    False, 0),
+    ("贼窝",     "zéiwō",          "Robber's Den",  "#8e44ad", "robbers_den",   False, 0),
+    ("工地塌方", "gōngdì tāfāng",  "Site Collapse", "#f39c12", "site_collapse", False, 0),
 ]
 
 DISASTER_QUOTA = {
@@ -81,38 +81,70 @@ DISASTER_QUOTA = {
 LM_PY = {lm[0]: lm[1] for lm in LANDMARK_DEFS}
 DIS_PY = {d[0]: d[1] for d in DISASTER_DEFS}
 
+CARD_PY = {"北": "běi", "南": "nán", "东": "dōng", "西": "xī",
+           "东北": "dōngběi", "西北": "xīběi",
+           "东南": "dōngnán", "西南": "xīnán", "": ""}
+
+DIST_PY = {
+    "就在旁边": "jiù zài pángbiān",
+    "隔壁就是": "gébi jiù shì",
+    "正对着": "zhèng duìzhe",
+    "很近": "hěn jìn",
+    "不太远": "bù tài yuǎn",
+    "一会儿就到": "yīhuìr jiù dào",
+    "走几分钟": "zǒu jǐ fēnzhōng",
+    "有一小段路": "yǒu yī xiǎo duàn lù",
+    "不算太远": "bù suàn tài yuǎn",
+    "走一段路": "zǒu yī duàn lù",
+    "有点距离": "yǒudiǎn jùlí",
+    "得走一会儿": "děi zǒu yīhuìr",
+    "有点远": "yǒudiǎn yuǎn",
+    "挺远的": "tǐng yuǎn de",
+    "要走一阵子": "yào zǒu yīzhènzi",
+}
+
+DIRS = {
+    "up":       ("↑ 前",  "qián",      0,  1),
+    "down":     ("↓ 后",  "hòu",       0, -1),
+    "left":     ("← 左",  "zuǒ",      -1,  0),
+    "right":    ("→ 右",  "yòu",       1,  0),
+    "up-left":  ("↖ 左上", "zuǒshàng", -1,  1),
+    "up-right": ("↗ 右上", "yòushàng",  1,  1),
+    "dn-left":  ("↙ 左下", "zuǒxià",   -1, -1),
+    "dn-right": ("↘ 右下", "yòuxià",    1, -1),
+}
+
 
 def chebyshev(a, b):
     return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
-
-def fov_cells(pos, r=FOV_R):
-    x, y = pos
-    for dx in range(-r, r + 1):
-        for dy in range(-r, r + 1):
-            nx, ny = x + dx, y + dy
-            if 0 <= nx < GRID and 0 <= ny < GRID:
-                yield (nx, ny)
 
 def to_screen(gx, gy):
     return (MARGIN + gx * CELL + CELL / 2,
             MARGIN + (GRID - 1 - gy) * CELL + CELL / 2)
 
+def pick_dist_phrase(dist):
+    if dist <= 2:  return random.choice(["就在旁边", "隔壁就是", "正对着"])
+    if dist <= 6:  return random.choice(["很近", "不太远", "一会儿就到"])
+    if dist <= 12: return random.choice(["走几分钟", "有一小段路", "不算太远"])
+    if dist <= 20: return random.choice(["走一段路", "有点距离", "得走一会儿"])
+    return random.choice(["有点远", "挺远的", "要走一阵子"])
+
 
 class Landmark:
-    __slots__ = ("type", "pos", "revealed_until")
+    __slots__ = ("type", "pos")
     def __init__(self, lm_type, pos):
         self.type = lm_type
         self.pos = pos
-        self.revealed_until = -1
 
 class Disaster:
-    __slots__ = ("type", "pos", "speed", "moving", "acc")
+    __slots__ = ("type", "pos", "moving", "speed", "acc", "seen")
     def __init__(self, d_type, pos, moving, speed):
         self.type = d_type
         self.pos = pos
         self.moving = moving
         self.speed = speed
         self.acc = 0
+        self.seen = False
 
 
 def generate_world():
@@ -120,31 +152,26 @@ def generate_world():
     for _ in range(2000):
         player = random.choice(all_cells)
 
-        # landmarks: Chebyshev ≥ 4 from player, ≥ 3 from each other
-        lm_list = []
         lm_positions = []
+        lm_list = []
         ok = True
-        for cn, py, en, color, drawable, count in LANDMARK_DEFS:
-            for _ in range(count):
-                placed = None
-                for _ in range(300):
-                    c = random.choice(all_cells)
-                    if c == player: continue
-                    if chebyshev(c, player) < 4: continue
-                    if any(chebyshev(c, lp) < 3 for lp in lm_positions): continue
-                    placed = c
-                    break
-                if placed is None:
-                    ok = False; break
-                lm_list.append(Landmark(cn, placed))
-                lm_positions.append(placed)
-            if not ok: break
+        for cn, py, en, color, drawable in LANDMARK_DEFS:
+            placed = None
+            for _ in range(300):
+                c = random.choice(all_cells)
+                if c == player: continue
+                if chebyshev(c, player) < 4: continue
+                if any(chebyshev(c, lp) < 3 for lp in lm_positions): continue
+                placed = c
+                break
+            if placed is None:
+                ok = False; break
+            lm_list.append(Landmark(cn, placed))
+            lm_positions.append(placed)
         if not ok: continue
 
-        # disasters: Chebyshev ≥ 5 from player, ≥ 4 from each other,
-        # ≥ 4 from any landmark (3×3 kill zone safe margin)
-        dis_list = []
         dis_positions = []
+        dis_list = []
         for cn, py, en, color, drawable, moving, speed in DISASTER_DEFS:
             count = DISASTER_QUOTA[cn]
             for _ in range(count):
@@ -168,6 +195,18 @@ def generate_world():
     raise RuntimeError("Could not generate world")
 
 
+def cardinal_cn(dx, dy):
+    """Simplified cardinal for landmark→disaster descriptions."""
+    if dx == 0 and dy == 0:
+        return ""
+    parts = []
+    if dx > 0: parts.append("东")
+    elif dx < 0: parts.append("西")
+    if dy > 0: parts.append("北")
+    elif dy < 0: parts.append("南")
+    return "".join(parts)
+
+
 def load_sprite_images(defs, base_dir, target):
     images = {}
     for entry in defs:
@@ -180,8 +219,7 @@ def load_sprite_images(defs, base_dir, target):
         ]
         img = None
         for path in candidates:
-            if not os.path.exists(path):
-                continue
+            if not os.path.exists(path): continue
             try:
                 if HAS_PIL:
                     pil_img = Image.open(path).convert("RGBA")
@@ -241,6 +279,7 @@ class App:
         self.f_sm      = tkfont.Font(family="Arial", size=9)
         self.f_xs      = tkfont.Font(family="Arial", size=8)
         self.f_q       = tkfont.Font(family="Arial", size=11, weight="bold")
+        self.f_btn     = tkfont.Font(family="Arial", size=9, weight="bold")
         self.f_py_tiny = tkfont.Font(family="Arial", size=7, slant="italic")
 
         canvas_w = MAP_W + 2 * MARGIN
@@ -274,7 +313,6 @@ class App:
         tk.Label(p, text="逃难者 Táonànzhě", font=self.f_lg,
                  bg="#f0f0f0").pack()
 
-        # score / turns survived
         tf = tk.Frame(p, bg="#fff8e1", relief="solid", bd=1)
         tf.pack(fill="x", pady=4)
         tk.Label(tf, text="存活 Cúnhuó · Survived", font=self.f_xs,
@@ -300,33 +338,13 @@ class App:
                                         bg="#dddddd", highlightthickness=0)
         self.stamina_canvas.pack(fill="x", pady=(2, 4))
 
-        # landmark list (visible only)
-        lmf = tk.Frame(p, bg="#f0f0f0")
-        lmf.pack(fill="x", pady=3)
-        tk.Label(lmf, text="可见地点 Kějiàn dìdiǎn · Visible landmarks",
-                 font=self.f_xs, bg="#f0f0f0", fg="#666").pack(anchor="w")
-        self.lm_container = tk.Frame(lmf, bg="#f0f0f0")
-        self.lm_container.pack(fill="x")
+        # Ask button (below stamina, above controller — matches old layout)
+        tk.Button(p, text="问路  wènlù  —  ask a local",
+                  font=self.f_btn, bg="#f39c12", fg="white",
+                  activebackground="#e67e22", activeforeground="white",
+                  command=self.ask).pack(fill="x", pady=2)
 
-        # log
-        lf = tk.Frame(p, bg="white", relief="solid", bd=1)
-        lf.pack(fill="both", expand=True, pady=4)
-        self.log_widget = tk.Text(lf, wrap="word", height=8, font=self.f_sm,
-                                  bg="white", bd=0, padx=6, pady=4,
-                                  state="disabled", cursor="xterm",
-                                  takefocus=1, insertwidth=0)
-        self.log_widget.pack(fill="both", expand=True)
-        self.log_widget.tag_config("sys",    foreground="#888", font=self.f_xs)
-        self.log_widget.tag_config("win",    foreground="#27ae60")
-        self.log_widget.tag_config("err",    foreground="#c0392b")
-        self.log_widget.tag_config("revive", foreground="#16a085", font=self.f_sm)
-        self.log_widget.tag_config("danger", foreground="#e74c3c", font=self.f_sm)
-        self.log_widget.tag_config("py",     foreground="#999", font=self.f_py_tiny)
-
-        tk.Button(p, text="复制记录 Fùzhì jìlù · Copy log to clipboard",
-                  font=self.f_xs, command=self.copy_log
-                  ).pack(fill="x", pady=(0, 3))
-
+        # Direction controller
         mf = tk.Frame(p, bg="#f0f0f0")
         mf.pack(fill="x", pady=2)
         for i in range(3):
@@ -355,6 +373,34 @@ class App:
                         font=self.f_sm, bg="#f0f0f0", fg="#555",
                         width=18).pack(anchor="center")
 
+        # Log
+        lf = tk.Frame(p, bg="white", relief="solid", bd=1)
+        lf.pack(fill="both", expand=True, pady=4)
+        self.log_widget = tk.Text(lf, wrap="word", height=7, font=self.f_sm,
+                                  bg="white", bd=0, padx=6, pady=4,
+                                  state="disabled", cursor="xterm",
+                                  takefocus=1, insertwidth=0)
+        self.log_widget.pack(fill="both", expand=True)
+        self.log_widget.tag_config("sys",    foreground="#888", font=self.f_xs)
+        self.log_widget.tag_config("win",    foreground="#27ae60")
+        self.log_widget.tag_config("err",    foreground="#c0392b")
+        self.log_widget.tag_config("revive", foreground="#16a085", font=self.f_sm)
+        self.log_widget.tag_config("danger", foreground="#e74c3c", font=self.f_sm)
+        self.log_widget.tag_config("py",     foreground="#999", font=self.f_py_tiny)
+
+        tk.Button(p, text="复制记录 Fùzhì jìlù · Copy log to clipboard",
+                  font=self.f_xs, command=self.copy_log
+                  ).pack(fill="x", pady=(0, 3))
+
+        # Landmark list (all 9, always visible)
+        lmf = tk.Frame(p, bg="#f0f0f0")
+        lmf.pack(fill="x", pady=3)
+        tk.Label(lmf, text="已知地点 Yǐzhī dìdiǎn · Known landmarks (x, y)",
+                 font=self.f_xs, bg="#f0f0f0", fg="#666").pack(anchor="w")
+        self.lm_container = tk.Frame(lmf, bg="#f0f0f0")
+        self.lm_container.pack(fill="x")
+        self.lm_entries = {}
+
         tk.Button(p, text="重新开始 Chóngxīn kāishǐ · Restart",
                   font=self.f_sm, command=self.new_game
                   ).pack(fill="x", pady=(3, 0))
@@ -374,12 +420,13 @@ class App:
         self.revive_cooldown_until = -1
 
         self.log_clear()
-        self.log(f"你开始逃难。体力 tǐlì: {STAMINA} 步. 避开灾害, 找到安全地点。",
-                 "sys", f"nǐ kāishǐ táonàn. tǐlì: {STAMINA} bù. "
-                        f"bìkāi zāihài, zhǎodào ānquán dìdiǎn.")
-        self.log(f"存活越久分数越高. 灾害的 3×3 区域会杀死你。", "sys",
-                 f"cúnhuó yuè jiǔ fēnshù yuè gāo. "
-                 f"zāihài de 3×3 qūyù huì shāsǐ nǐ.")
+        self.log(f"你开始逃难。体力 tǐlì: {STAMINA} 步. 避开灾害。", "sys",
+                 f"nǐ kāishǐ táonàn. tǐlì: {STAMINA} bù. bìkāi zāihài.")
+        self.log("灾害的 3×3 区域会杀死你。存活越久分数越高。", "sys",
+                 "zāihài de 3×3 qūyù huì shāsǐ nǐ. "
+                 "cúnhuó yuè jiǔ fēnshù yuè gāo.")
+        self.log("按「问路」让当地人告诉你附近的危险。", "sys",
+                 "àn “wènlù” ràng dāngdìrén gàosu nǐ fùjìn de wēixiǎn.")
 
         self.update_score_panel()
         self.update_status()
@@ -404,33 +451,39 @@ class App:
                                              fill=color, outline="")
 
     def refresh_lm_list(self):
+        # Build once per new_game / on demand
+        if self.lm_entries:
+            # update existing entries with cooldown suffixes
+            for lm in self.landmarks:
+                row_data = self.lm_entries[lm.type]
+                suffix = ""
+                if lm.type == "餐厅" and self.turn < self.rest_cooldown_until:
+                    suffix = f" [{self.rest_cooldown_until - self.turn}]"
+                elif lm.type == "酒店" and self.turn < self.hotel_cooldown_until:
+                    suffix = f" [{self.hotel_cooldown_until - self.turn}]"
+                elif lm.type == "医院" and self.turn < self.revive_cooldown_until:
+                    suffix = f" [{self.revive_cooldown_until - self.turn}]"
+                update_selectable(
+                    row_data,
+                    f"{lm.type} ({lm.pos[0]},{lm.pos[1]}){suffix}")
+            return
+
         for w in self.lm_container.winfo_children():
             w.destroy()
-        visible = [lm for lm in self.landmarks if self.turn <= lm.revealed_until]
-        if not visible:
-            make_selectable(self.lm_container, "(无 none visible)",
-                            font=self.f_xs, bg="#f0f0f0", fg="#999"
-                            ).pack(anchor="w")
-            return
-        # sort by type then pos
-        visible.sort(key=lambda lm: (lm.type, lm.pos))
-        for lm in visible:
+        self.lm_entries = {}
+
+        for lm in self.landmarks:
             row = tk.Frame(self.lm_container, bg="#f0f0f0")
             row.pack(fill="x")
-            color = next(c for c, *_ in LANDMARK_DEFS if c == lm.type)
+            color = next(entry[3] for entry in LANDMARK_DEFS if entry[0] == lm.type)
             tk.Canvas(row, width=10, height=10, bg=color,
                       highlightthickness=0).pack(side="left", padx=(2, 3))
-            suffix = ""
-            if lm.type == "餐厅" and self.turn < self.rest_cooldown_until:
-                suffix = f" [{self.rest_cooldown_until - self.turn}]"
-            elif lm.type == "酒店" and self.turn < self.hotel_cooldown_until:
-                suffix = f" [{self.hotel_cooldown_until - self.turn}]"
-            elif lm.type == "医院" and self.turn < self.revive_cooldown_until:
-                suffix = f" [{self.revive_cooldown_until - self.turn}]"
-            make_selectable(row, f"{lm.type} ({lm.pos[0]},{lm.pos[1]}){suffix}",
-                            font=self.f_xs, bg="#f0f0f0").pack(side="left")
+            e = make_selectable(row, f"{lm.type} ({lm.pos[0]},{lm.pos[1]})",
+                                font=self.f_xs, bg="#f0f0f0")
+            e.pack(side="left")
             make_selectable(row, LM_PY[lm.type], font=self.f_py_tiny,
                             bg="#f0f0f0", fg="#888").pack(side="left", padx=(4, 0))
+            self.lm_entries[lm.type] = e
 
     def move(self, key):
         if self.game_over: return
@@ -447,9 +500,6 @@ class App:
         self.stamina -= 1
         self.turn += 1
 
-        self.update_landmark_reveals()
-
-        # Death check on arrival (before disasters move)
         killer = self.disaster_killer()
         if killer is not None:
             if not self.try_revive(killer):
@@ -458,10 +508,9 @@ class App:
                 self.refresh_lm_list()
                 return
 
-        # Move disasters
         self.move_disasters()
+        self.check_disaster_fov()
 
-        # Death check after disasters move
         killer = self.disaster_killer()
         if killer is not None:
             if not self.try_revive(killer):
@@ -470,10 +519,8 @@ class App:
                 self.refresh_lm_list()
                 return
 
-        # Recovery on landmark cell
         self.check_recovery()
 
-        # Stamina death
         if self.stamina <= 0:
             if not self.try_revive("体力耗尽"):
                 self.end_game("体力耗尽")
@@ -486,16 +533,12 @@ class App:
         self.update_score_panel()
         self.refresh_lm_list()
 
-    def update_landmark_reveals(self):
-        for lm in self.landmarks:
-            if chebyshev(self.player, lm.pos) <= FOV_R:
-                was_visible = self.turn <= lm.revealed_until
-                lm.revealed_until = self.turn + REVEAL_MEMORY
-                if not was_visible:
-                    self.log(f"发现【{lm.type}】! ({lm.pos[0]}, {lm.pos[1]})",
-                             "win",
-                             f"fāxiàn {LM_PY[lm.type]}! "
-                             f"({lm.pos[0]}, {lm.pos[1]})")
+    def check_disaster_fov(self):
+        for d in self.disasters:
+            if not d.seen and chebyshev(d.pos, self.player) <= FOV_R:
+                d.seen = True
+                self.log(f"发现【{d.type}】!", "danger",
+                         f"fāxiàn {DIS_PY[d.type]}!")
 
     def disaster_killer(self):
         for d in self.disasters:
@@ -512,7 +555,6 @@ class App:
                 self.player = lm.pos
                 self.stamina = REVIVE_STAMINA
                 self.revive_cooldown_until = self.turn + REVIVE_COOLDOWN
-                self.update_landmark_reveals()
                 self.log(f"医院就在附近, 医生及时赶到! 你被送回医院, 体力恢复一半。"
                          f" ({REVIVE_COOLDOWN} 步冷却) [死因: {killer}]",
                          "revive",
@@ -565,6 +607,45 @@ class App:
                              f"zài jiǔdiàn xiūxi le yīhuìr, tǐlì +{add}. "
                              f"({HOTEL_COOLDOWN} bù lěngquè)")
 
+    def ask(self):
+        """Local warns about disasters within WARN_RADIUS of the player."""
+        if self.game_over: return
+
+        nearby = [d for d in self.disasters
+                  if chebyshev(d.pos, self.player) <= WARN_RADIUS]
+        nearby.sort(key=lambda d: chebyshev(d.pos, self.player))
+        nearby = nearby[:3]
+
+        if not nearby:
+            self.log("当地人：这里很安全，附近没有危险。", "win",
+                     "dāngdìrén: zhèlǐ hěn ānquán, fùjìn méiyǒu wēixiǎn.")
+            return
+
+        parts = []
+        parts_py = []
+        for d in nearby:
+            lm = min(self.landmarks, key=lambda L: chebyshev(L.pos, d.pos))
+            dx = d.pos[0] - lm.pos[0]
+            dy = d.pos[1] - lm.pos[1]
+            cardinal = cardinal_cn(dx, dy)
+            dist = max(abs(dx), abs(dy))
+            dist_phrase = pick_dist_phrase(dist)
+            dp = DIST_PY[dist_phrase]
+            cp = CARD_PY[cardinal]
+            dpy = DIS_PY[d.type]
+            lpy = LM_PY[lm.type]
+
+            if cardinal:
+                parts.append(f"{d.type}在{lm.type}{cardinal}边，{dist_phrase}。")
+                parts_py.append(f"{dpy} zài {lpy} {cp}biān, {dp}.")
+            else:
+                parts.append(f"{d.type}在{lm.type}那儿，{dist_phrase}。")
+                parts_py.append(f"{dpy} zài {lpy} nàr, {dp}.")
+
+        full_cn = "当地人：小心！" + " ".join(parts)
+        full_py = "dāngdìrén: xiǎoxīn! " + " ".join(parts_py)
+        self.log(full_cn, "danger", full_py)
+
     def end_game(self, killer):
         self.game_over = True
         self.log(f"你被【{killer}】击中了! 游戏结束。", "danger",
@@ -599,19 +680,17 @@ class App:
 
         half = 1.5 * CELL
 
-        # landmarks (visible only)
+        # ALL landmarks (always visible)
         for lm in self.landmarks:
-            if self.turn > lm.revealed_until:
-                continue
             sx, sy = to_screen(*lm.pos)
-            color = next(c for c, *_ in LANDMARK_DEFS if c == lm.type)
+            color = next(entry[3] for entry in LANDMARK_DEFS if entry[0] == lm.type)
             img = self.landmark_images.get(lm.type)
             if img is not None:
                 c.create_image(sx, sy, image=img, anchor="center")
             else:
                 c.create_oval(sx-6, sy-6, sx+6, sy+6,
                               fill=color, outline="white", width=1)
-            # Cooldown border
+
             cooldown_until = -1
             if lm.type == "餐厅": cooldown_until = self.rest_cooldown_until
             elif lm.type == "酒店": cooldown_until = self.hotel_cooldown_until
@@ -624,7 +703,7 @@ class App:
                 c.create_rectangle(sx - half, sy - half, sx + half, sy + half,
                                    outline=color, width=2, fill="")
 
-        # disasters (in FOV only) with RED 3×3 kill zone border
+        # Disasters (only in FOV)
         for d in self.disasters:
             if chebyshev(self.player, d.pos) > FOV_R:
                 continue
@@ -635,10 +714,9 @@ class App:
             else:
                 c.create_oval(sx-6, sy-6, sx+6, sy+6,
                               fill="#e74c3c", outline="white", width=1)
-            # RED kill zone border (3×3)
+            # RED 3×3 kill zone
             c.create_rectangle(sx - half, sy - half, sx + half, sy + half,
                                outline="#e74c3c", width=2, fill="")
-            # red dashed inner to emphasize danger
             c.create_rectangle(sx - half + 2, sy - half + 2,
                                sx + half - 2, sy + half - 2,
                                outline="#c0392b", width=1, dash=(2, 2), fill="")
@@ -666,19 +744,6 @@ class App:
     def copy_log(self):
         self.root.clipboard_clear()
         self.root.clipboard_append(self.log_widget.get("1.0", "end-1c"))
-
-
-# Direction map (needed by panel builder)
-DIRS = {
-    "up":       ("↑ 前",  "qián",      0,  1),
-    "down":     ("↓ 后",  "hòu",       0, -1),
-    "left":     ("← 左",  "zuǒ",      -1,  0),
-    "right":    ("→ 右",  "yòu",       1,  0),
-    "up-left":  ("↖ 左上", "zuǒshàng", -1,  1),
-    "up-right": ("↗ 右上", "yòushàng",  1,  1),
-    "dn-left":  ("↙ 左下", "zuǒxià",   -1, -1),
-    "dn-right": ("↘ 右下", "yòuxià",    1, -1),
-}
 
 
 if __name__ == "__main__":
