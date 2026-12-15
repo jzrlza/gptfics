@@ -139,7 +139,7 @@ private fun DifficultyButton(
 ) {
     val active = vm.difficulty == mode
     Button(
-        onClick = { vm.setDifficulty(mode) },
+        onClick = { vm.changeDifficulty(mode) },
         modifier = modifier.height(42.dp),
         contentPadding = PaddingValues(2.dp),
         colors = ButtonDefaults.buttonColors(
