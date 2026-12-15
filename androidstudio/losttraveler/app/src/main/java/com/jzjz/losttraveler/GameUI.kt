@@ -58,6 +58,10 @@ fun LostTravelerScreen(vm: GameState = remember { GameState() }) {
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // 0. Difficulty selector (very top)
+        DifficultyRow(vm)
+        Spacer(Modifier.height(6.dp))
+
         // 1. Map
         Box(
             modifier = Modifier
@@ -119,6 +123,34 @@ fun LostTravelerScreen(vm: GameState = remember { GameState() }) {
 }
 
 @Composable
+private fun DifficultyRow(vm: GameState) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        DifficultyButton("easy", "简单 Jiǎndān", vm, Modifier.weight(1f))
+        DifficultyButton("hard", "困难 Kùnnán", vm, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun DifficultyButton(
+    mode: String, label: String, vm: GameState, modifier: Modifier,
+) {
+    val active = vm.difficulty == mode
+    Button(
+        onClick = { vm.setDifficulty(mode) },
+        modifier = modifier.height(42.dp),
+        contentPadding = PaddingValues(2.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (active) Color(0xFF27AE60) else Color(0xFF95A5A6),
+        ),
+    ) {
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
 private fun MapCanvas(vm: GameState, modifier: Modifier = Modifier) {
     val landmarkBitmaps = GameData.LANDMARKS.associate { it.cn to rememberDrawable(it.drawable) }
     val destBitmaps     = GameData.DESTINATIONS.associate { it.cn to rememberDrawable(it.drawable) }
@@ -141,7 +173,6 @@ private fun MapCanvas(vm: GameState, modifier: Modifier = Modifier) {
         val px = vm.player.x * cell + cell / 2f
         val py = (GRID - 1 - vm.player.y) * cell + cell / 2f
 
-        // Yellow destination-reveal FOV (5×5)
         val fovSize = (2 * FOV_R + 1) * cell
         drawRect(
             color = Color(0x33F1C40F),
@@ -155,17 +186,17 @@ private fun MapCanvas(vm: GameState, modifier: Modifier = Modifier) {
             style = Stroke(width = 2f),
         )
 
-        // Red dashed danger-detection box (7×7)
-        val disFovSize = (2 * DISASTER_FOV_R + 1) * cell
-        drawDashedRect(
-            Offset(px - disFovSize / 2f, py - disFovSize / 2f),
-            Size(disFovSize, disFovSize),
-            Color(0xFFE74C3C),
-        )
+        if (vm.difficulty == "hard") {
+            val disFovSize = (2 * DISASTER_FOV_R + 1) * cell
+            drawDashedRect(
+                Offset(px - disFovSize / 2f, py - disFovSize / 2f),
+                Size(disFovSize, disFovSize),
+                Color(0xFFE74C3C),
+            )
+        }
 
         val half = 1.5f * cell
 
-        // Landmarks
         for (def in GameData.LANDMARKS) {
             val pos = vm.landmarks[def.cn] ?: continue
             val center = toScreen(pos.x, pos.y)
@@ -210,7 +241,6 @@ private fun MapCanvas(vm: GameState, modifier: Modifier = Modifier) {
             }
         }
 
-        // Destinations
         for (def in GameData.DESTINATIONS) {
             if (!vm.isDestVisible(def.cn)) continue
             val pos = vm.destinations[def.cn] ?: continue
@@ -252,7 +282,6 @@ private fun MapCanvas(vm: GameState, modifier: Modifier = Modifier) {
             }
         }
 
-        // Seen obstacles (construction sites)
         for (o in vm.seenObstacles) {
             val c = toScreen(o.x, o.y)
             val r = cell * 0.5f
@@ -266,34 +295,33 @@ private fun MapCanvas(vm: GameState, modifier: Modifier = Modifier) {
             drawPath(path, Color(0xFF333333), style = Stroke(1f))
         }
 
-        // Disasters — only visible within DISASTER_FOV_R
-        for (d in vm.disasters) {
-            if (chebyshev(vm.player, d.pos) > DISASTER_FOV_R) continue
-            val center = toScreen(d.pos.x, d.pos.y)
-            val bmp = disasterBitmaps[d.type]
-            if (bmp != null) {
-                val s = (3 * cell).toInt().coerceAtLeast(1)
-                drawImage(
-                    image = bmp,
-                    dstOffset = IntOffset((center.x - s / 2f).toInt(),
-                        (center.y - s / 2f).toInt()),
-                    dstSize = IntSize(s, s),
+        if (vm.difficulty == "hard") {
+            for (d in vm.disasters) {
+                if (chebyshev(vm.player, d.pos) > DISASTER_FOV_R) continue
+                val center = toScreen(d.pos.x, d.pos.y)
+                val bmp = disasterBitmaps[d.type]
+                if (bmp != null) {
+                    val s = (3 * cell).toInt().coerceAtLeast(1)
+                    drawImage(
+                        image = bmp,
+                        dstOffset = IntOffset((center.x - s / 2f).toInt(),
+                            (center.y - s / 2f).toInt()),
+                        dstSize = IntSize(s, s),
+                    )
+                } else {
+                    drawCircle(Color(0xFFE74C3C), cell * 0.5f, center)
+                }
+                val topLeft = Offset(center.x - half, center.y - half)
+                val boxSize = Size(half * 2f, half * 2f)
+                drawRect(Color(0xFFE74C3C), topLeft, boxSize, style = Stroke(2f))
+                drawDashedRect(
+                    Offset(topLeft.x + 2f, topLeft.y + 2f),
+                    Size(boxSize.width - 4f, boxSize.height - 4f),
+                    Color(0xFFC0392B),
                 )
-            } else {
-                drawCircle(Color(0xFFE74C3C), cell * 0.5f, center)
             }
-            // Red 3×3 kill zone
-            val topLeft = Offset(center.x - half, center.y - half)
-            val boxSize = Size(half * 2f, half * 2f)
-            drawRect(Color(0xFFE74C3C), topLeft, boxSize, style = Stroke(2f))
-            drawDashedRect(
-                Offset(topLeft.x + 2f, topLeft.y + 2f),
-                Size(boxSize.width - 4f, boxSize.height - 4f),
-                Color(0xFFC0392B),
-            )
         }
 
-        // Player
         drawCircle(Color(0xFFF1C40F), cell * 0.5f, Offset(px, py))
         drawCircle(Color(0xFF222222), cell * 0.5f, Offset(px, py), style = Stroke(2f))
     }

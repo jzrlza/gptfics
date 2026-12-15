@@ -91,7 +91,6 @@ object GameData {
         SpriteDef("贼窝", "zéiwō", "Robber's Den", Color(0xFF8E44AD), "robbers_den"),
         SpriteDef("工地塌方", "gōngdì tāfāng", "Site Collapse", Color(0xFFF39C12), "site_collapse"),
     )
-    // (moving, speed) — speed = move every N turns
     val DISASTER_BEHAVIOR = mapOf(
         "台风" to (true to 3),
         "龙卷风" to (true to 2),
@@ -103,8 +102,6 @@ object GameData {
         "贼窝" to (false to 0),
         "工地塌方" to (false to 0),
     )
-    // Per-map quota. 工地塌方 comes from crumble (one obstacle becomes it) —
-    // NOT in this map, so total = 10 + 1 crumble = 11.
     val DISASTER_QUOTA = mapOf(
         "台风" to 1, "龙卷风" to 1,
         "强盗" to 2, "黑帮" to 2, "车祸" to 2,
@@ -214,7 +211,7 @@ private data class World(
     val disasters: List<DisasterState>,
 )
 
-private fun generateWorld(): World {
+private fun generateWorld(difficulty: String): World {
     val allCells = (0 until GRID).flatMap { x -> (0 until GRID).map { y -> Pos(x, y) } }
     repeat(1000) {
         val playerPos = allCells.random()
@@ -242,39 +239,44 @@ private fun generateWorld(): World {
         }
         if (obsPool.size < N_OBS) return@repeat
 
-        // Pick one construction site to crumble → it becomes 工地塌方 disaster
-        val obsShuffled = obsPool.shuffled().take(N_OBS)
-        val crumbleIdx = obsShuffled.indices.random()
-        val crumblePos = obsShuffled[crumbleIdx]
-        val obsCells = obsShuffled.toMutableSet().apply { remove(crumblePos) }
+        val obsCells: Set<Pos>
+        val disasters: List<DisasterState>
+        if (difficulty == "easy") {
+            obsCells = obsPool.shuffled().take(N_OBS).toSet()
+            disasters = emptyList()
+        } else {
+            val obsShuffled = obsPool.shuffled().take(N_OBS)
+            val crumbleIdx = obsShuffled.indices.random()
+            val crumblePos = obsShuffled[crumbleIdx]
+            obsCells = obsShuffled.toMutableSet().apply { remove(crumblePos) }
 
-        val disasters = mutableListOf<DisasterState>()
-        disasters += DisasterState("工地塌方", crumblePos, false, 0)
-        val disPositions = mutableListOf(crumblePos)
+            val disList = mutableListOf<DisasterState>()
+            disList += DisasterState("工地塌方", crumblePos, false, 0)
+            val disPositions = mutableListOf(crumblePos)
 
-        var ok = true
-        outer@ for ((cn, quota) in GameData.DISASTER_QUOTA) {
-            val (moving, speed) = GameData.DISASTER_BEHAVIOR[cn] ?: (false to 0)
-            for (i in 0 until quota) {
-                val disPool = allCells.filter { c ->
-                    c != playerPos &&
-                            c !in lmCells &&
-                            c !in destCells &&
-                            c !in obsCells &&
-                            lmCells.all { chebyshev(c, it) >= 4 } &&
-                            destCells.all { chebyshev(c, it) >= 4 } &&
-                            disPositions.all { chebyshev(c, it) >= 4 }
+            var ok = true
+            outer@ for ((cn, quota) in GameData.DISASTER_QUOTA) {
+                val (moving, speed) = GameData.DISASTER_BEHAVIOR[cn] ?: (false to 0)
+                for (i in 0 until quota) {
+                    val disPool = allCells.filter { c ->
+                        c != playerPos &&
+                                c !in lmCells &&
+                                c !in destCells &&
+                                c !in obsCells &&
+                                lmCells.all { chebyshev(c, it) >= 4 } &&
+                                destCells.all { chebyshev(c, it) >= 4 } &&
+                                disPositions.all { chebyshev(c, it) >= 4 }
+                    }
+                    if (disPool.isEmpty()) { ok = false; break@outer }
+                    val chosen = disPool.random()
+                    disList += DisasterState(cn, chosen, moving, speed)
+                    disPositions += chosen
                 }
-                if (disPool.isEmpty()) { ok = false; break@outer }
-                val chosen = disPool.random()
-                disasters += DisasterState(cn, chosen, moving, speed)
-                disPositions += chosen
             }
+            if (!ok) return@repeat
+            if (disList.any { chebyshev(it.pos, playerPos) <= 1 }) return@repeat
+            disasters = disList
         }
-        if (!ok) return@repeat
-
-        // Player must not start inside any 3×3 kill zone
-        if (disasters.any { chebyshev(it.pos, playerPos) <= 1 }) return@repeat
 
         return World(
             player = playerPos,
@@ -287,8 +289,9 @@ private fun generateWorld(): World {
     error("Could not generate world")
 }
 
-// ---------------- GameState ----------------
 class GameState {
+    var difficulty by mutableStateOf("easy"); private set
+
     var player by mutableStateOf(Pos(0, 0)); private set
     var landmarks by mutableStateOf<Map<String, Pos>>(emptyMap()); private set
     var destinations by mutableStateOf<Map<String, Pos>>(emptyMap()); private set
@@ -316,12 +319,18 @@ class GameState {
 
     init { newGame() }
 
+    fun setDifficulty(mode: String) {
+        if (mode == difficulty) return
+        difficulty = mode
+        newGame()
+    }
+
     private fun log(text: String, kind: LogKind, pinyin: String? = null) {
         logEntries = (logEntries + LogEntry(text, pinyin, kind)).takeLast(60)
     }
 
     fun newGame() {
-        val w = generateWorld()
+        val w = generateWorld(difficulty)
         player = w.player
         landmarks = w.landmarks
         destinations = w.destinations
@@ -344,6 +353,16 @@ class GameState {
         reviveCooldownUntil = -1
         logEntries = emptyList()
 
+        if (difficulty == "hard") {
+            log("困难模式:有灾害!灾害有 3×3 危险区,进入即死。其中一个工地已经塌方。",
+                LogKind.DANGER,
+                "kùnnán móshì: yǒu zāihài! zāihài yǒu 3×3 wēixiǎn qū, " +
+                        "jìnrù jí sǐ. qízhōng yī gè gōngdì yǐjīng tāfāng.")
+        } else {
+            log("简单模式:没有灾害,只需找到目的地。", LogKind.SYS,
+                "jiǎndān móshì: méiyǒu zāihài, zhǐ xū zhǎodào mùdìdì.")
+        }
+
         log(
             "你迷路了。体力：${STAMINA_MAX} 步。共 ${missionOrder.size} 个任务。",
             LogKind.SYS,
@@ -351,10 +370,6 @@ class GameState {
         )
         log("按「问路」向当地人打听，再走过去。", LogKind.SYS,
             "àn \"wènlù\" xiàng dāngdìrén dǎtīng, zài zǒu guòqù.")
-        log("灾害有 3×3 危险区;进入即死。其中一个工地已经塌方。",
-            LogKind.DANGER,
-            "zāihài yǒu 3×3 wēixiǎn qū; jìnrù jí sǐ. " +
-                    "qízhōng yī gè gōngdì yǐjīng tāfāng.")
         log(
             "餐厅 +${REST_RECOVER} (${REST_COOLDOWN}步冷却)，酒店 +${HOTEL_RECOVER} (${HOTEL_COOLDOWN}步冷却)，医院复活 (${REVIVE_COOLDOWN}步冷却)。完成任务 +${MISSION_REWARD}。",
             LogKind.SYS,
@@ -370,7 +385,7 @@ class GameState {
         )
 
         updateFov()
-        checkDisasterFov()
+        if (difficulty == "hard") checkDisasterFov()
     }
 
     private fun updateFov() {
@@ -465,19 +480,19 @@ class GameState {
         turn += 1
         updateFov()
 
-        // Death check on arrival
-        var killer = disasterKiller()
-        if (killer != null) {
-            if (!tryRevive(killer)) { endGameKilled(killer); return }
-        }
+        if (difficulty == "hard") {
+            var killer = disasterKiller()
+            if (killer != null) {
+                if (!tryRevive(killer)) { endGameKilled(killer); return }
+            }
 
-        moveDisasters()
-        checkDisasterFov()
+            moveDisasters()
+            checkDisasterFov()
 
-        // Death check after disasters move
-        killer = disasterKiller()
-        if (killer != null) {
-            if (!tryRevive(killer)) { endGameKilled(killer); return }
+            killer = disasterKiller()
+            if (killer != null) {
+                if (!tryRevive(killer)) { endGameKilled(killer); return }
+            }
         }
 
         checkRecovery()
@@ -500,7 +515,7 @@ class GameState {
         stamina = REVIVE_STAMINA
         reviveCooldownUntil = turn + REVIVE_COOLDOWN
         updateFov()
-        checkDisasterFov()
+        if (difficulty == "hard") checkDisasterFov()
         log(
             "医院就在附近，医生及时赶到！你被送回医院，体力恢复一半。(${REVIVE_COOLDOWN} 步冷却) [死因: ${killer}]",
             LogKind.REVIVE,
@@ -632,22 +647,23 @@ class GameState {
         val (cn, py) = makeLocalHint(destPos, nearest.value, nearest.key)
         log("当地人：「${cn}」", LogKind.LOCAL, "dāngdìrén: \"${py}\"")
 
-        // NEW: danger warnings — up to 3 nearest disasters within WARN_RADIUS
-        val nearby = disasters
-            .filter { chebyshev(it.pos, player) <= WARN_RADIUS }
-            .sortedBy { chebyshev(it.pos, player) }
-            .take(3)
-        if (nearby.isNotEmpty()) {
-            val parts = mutableListOf<String>()
-            val partsPy = mutableListOf<String>()
-            for (d in nearby) {
-                val (wcn, wpy) = makeDangerWarning(d, landmarks)
-                parts += wcn
-                partsPy += wpy
+        if (difficulty == "hard") {
+            val nearby = disasters
+                .filter { chebyshev(it.pos, player) <= WARN_RADIUS }
+                .sortedBy { chebyshev(it.pos, player) }
+                .take(3)
+            if (nearby.isNotEmpty()) {
+                val parts = mutableListOf<String>()
+                val partsPy = mutableListOf<String>()
+                for (d in nearby) {
+                    val (wcn, wpy) = makeDangerWarning(d, landmarks)
+                    parts += wcn
+                    partsPy += wpy
+                }
+                log("当地人:小心! " + parts.joinToString(" "),
+                    LogKind.DANGER,
+                    "dāngdìrén: xiǎoxīn! " + partsPy.joinToString(" "))
             }
-            log("当地人:小心! " + parts.joinToString(" "),
-                LogKind.DANGER,
-                "dāngdìrén: xiǎoxīn! " + partsPy.joinToString(" "))
         }
     }
 }

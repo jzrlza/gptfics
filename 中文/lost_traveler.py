@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
 """
-迷路旅行者 v6.0 — Lost Traveler + Disasters.
+迷路旅行者 v6.1 — Lost Traveler + difficulty selection.
 
+- Easy mode: v5.3 — no disasters, 7 obstacles, no crumble.
+- Hard mode: v6.0 — 6 obstacles + 1 crumble (= 工地塌方) + 10 more
+  disasters with 3×3 kill zones, 7×7 FOV, moving + static, ask() danger
+  warnings.
 - 8 destinations, mission order, +25 reward (capped 200).
-- 9 landmarks always visible; cooldowns: 餐厅 +50/55cd,
-  酒店 +150/155cd, 医院 revive/155cd (respawn, half stamina).
-- 7 construction sites (obstacles, block movement, persistent once seen).
-  **One randomly crumbles** → becomes 工地塌方 disaster.
-- 11 additional disasters: 台风, 龙卷风, 强盗×2, 黑帮×2, 车祸×2,
-  火山, 地震, 贼窝.
-- All disasters have a 3×3 kill zone (Chebyshev ≤ 1 = death).
-- Disasters visible only within DISASTER_FOV_R=3 of player (7×7).
-- Moving disasters advance every `speed` turns.
-- ask() now returns destination hint + nearby danger warnings.
-- FOV_R=2 for destination reveal (unchanged). DISASTER_FOV_R=3.
+- 9 landmarks always visible; cooldowns: 餐厅 +50/55cd, 酒店 +150/155cd,
+  医院 revive/155cd (respawn, half stamina).
+- FOV_R=2 for destination reveal, DISASTER_FOV_R=3 for hard-mode
+  disasters.
 - Pinyin + selectable everywhere.
 
 Requires Python 3 (tkinter built-in). Optional: Pillow.
@@ -58,6 +55,11 @@ DEST_MEMORY     = 5
 
 CUTOFF_ANGLE = math.atan(0.3)
 
+DIFFICULTIES = {
+    "easy": "简单 Jiǎndān",
+    "hard": "困难 Kùnnán",
+}
+
 LANDMARK_DEFS = [
     ("酒店",   "jiǔdiàn",    "Hotel",         "#e74c3c"),
     ("火车站", "huǒchēzhàn", "Train Station", "#f39c12"),
@@ -81,7 +83,6 @@ DESTINATIONS = [
     ("学校",     "xuéxiào",        "School",            "#fdcb6e"),
 ]
 
-# Disaster sprite definitions (cn, py, en, color) — 4-tuples for load_sprite_images
 DISASTER_SPRITES = [
     ("台风",     "táifēng",       "Typhoon",        "#2980b9"),
     ("龙卷风",   "lóngjuǎnfēng",  "Tornado",        "#7f8c8d"),
@@ -94,7 +95,6 @@ DISASTER_SPRITES = [
     ("工地塌方", "gōngdì tāfāng", "Site Collapse",  "#f39c12"),
 ]
 
-# (moving, speed) per disaster type
 DISASTER_BEHAVIOR = {
     "台风":     (True, 3),
     "龙卷风":   (True, 2),
@@ -107,7 +107,6 @@ DISASTER_BEHAVIOR = {
     "工地塌方": (False, 0),
 }
 
-# Per-map quota (工地塌方 comes from crumble — excluded here)
 DISASTER_QUOTA = {
     "台风": 1, "龙卷风": 1,
     "强盗": 2, "黑帮": 2, "车祸": 2,
@@ -220,12 +219,11 @@ class Disaster:
         self.seen = False
 
 
-def generate_world():
+def generate_world(difficulty="hard"):
     all_cells = [(x, y) for x in range(GRID) for y in range(GRID)]
     for _ in range(2000):
         player = random.choice(all_cells)
 
-        # landmarks
         lm_cells = []
         avail = [c for c in all_cells if c != player]
         random.shuffle(avail)
@@ -237,7 +235,6 @@ def generate_world():
         if len(lm_cells) < N_LM:
             continue
 
-        # destinations
         dest_cells = []
         avail = [c for c in all_cells
                  if chebyshev(c, player) >= 4
@@ -251,7 +248,6 @@ def generate_world():
         if len(dest_cells) < len(DESTINATIONS):
             continue
 
-        # construction sites (obstacles)
         obs_pool = [c for c in all_cells
                     if c != player
                     and c not in lm_cells
@@ -260,42 +256,41 @@ def generate_world():
                     and all(chebyshev(c, d) >= 2 for d in dest_cells)]
         if len(obs_pool) < N_OBS:
             continue
-        obs_cells = random.sample(obs_pool, N_OBS)
 
-        # pick one to crumble → becomes 工地塌方 disaster
-        crumble_idx = random.randint(0, len(obs_cells) - 1)
-        crumble_pos = obs_cells.pop(crumble_idx)
+        if difficulty == "easy":
+            obs_cells = random.sample(obs_pool, N_OBS)
+            dis_list = []
+        else:
+            obs_cells = random.sample(obs_pool, N_OBS)
+            crumble_idx = random.randint(0, len(obs_cells) - 1)
+            crumble_pos = obs_cells.pop(crumble_idx)
+            dis_list = [Disaster("工地塌方", crumble_pos, False, 0)]
+            dis_positions = [crumble_pos]
 
-        dis_list = [Disaster("工地塌方", crumble_pos, False, 0)]
-        dis_positions = [crumble_pos]
-
-        # place remaining disasters
-        ok = True
-        for cn, quota in DISASTER_QUOTA.items():
-            moving, speed = DISASTER_BEHAVIOR[cn]
-            for _ in range(quota):
-                dis_pool = [c for c in all_cells
-                            if c != player
-                            and c not in lm_cells
-                            and c not in dest_cells
-                            and c not in obs_cells
-                            and all(chebyshev(c, lm) >= 4 for lm in lm_cells)
-                            and all(chebyshev(c, d) >= 4 for d in dest_cells)
-                            and all(chebyshev(c, dp) >= 4 for dp in dis_positions)]
-                if not dis_pool:
-                    ok = False
+            ok = True
+            for cn, quota in DISASTER_QUOTA.items():
+                moving, speed = DISASTER_BEHAVIOR[cn]
+                for _ in range(quota):
+                    dis_pool = [c for c in all_cells
+                                if c != player
+                                and c not in lm_cells
+                                and c not in dest_cells
+                                and c not in obs_cells
+                                and all(chebyshev(c, lm) >= 4 for lm in lm_cells)
+                                and all(chebyshev(c, d) >= 4 for d in dest_cells)
+                                and all(chebyshev(c, dp) >= 4 for dp in dis_positions)]
+                    if not dis_pool:
+                        ok = False
+                        break
+                    chosen = random.choice(dis_pool)
+                    dis_list.append(Disaster(cn, chosen, moving, speed))
+                    dis_positions.append(chosen)
+                if not ok:
                     break
-                chosen = random.choice(dis_pool)
-                dis_list.append(Disaster(cn, chosen, moving, speed))
-                dis_positions.append(chosen)
             if not ok:
-                break
-        if not ok:
-            continue
-
-        # player not in any kill zone at spawn
-        if any(chebyshev(d.pos, player) <= 1 for d in dis_list):
-            continue
+                continue
+            if any(chebyshev(d.pos, player) <= 1 for d in dis_list):
+                continue
 
         return {
             "player": player,
@@ -339,7 +334,6 @@ def make_local_hint(dest, lm_pos, lm_name):
 
 
 def make_danger_warning(disaster, landmarks):
-    """Return (cn, py) warning about a single disaster relative to nearest landmark."""
     lm_name, lm_pos = min(landmarks.items(),
                           key=lambda kv: chebyshev(kv[1], disaster.pos))
     dx = disaster.pos[0] - lm_pos[0]
@@ -431,6 +425,8 @@ class App:
         root.configure(bg="#f0f0f0")
         root.resizable(False, False)
 
+        self.difficulty = "easy"
+
         self.f_lg      = tkfont.Font(family="Arial", size=12, weight="bold")
         self.f_sm      = tkfont.Font(family="Arial", size=9)
         self.f_xs      = tkfont.Font(family="Arial", size=8)
@@ -472,6 +468,19 @@ class App:
         p = self.panel
         tk.Label(p, text="迷路旅行者 Mílù Lǚxíngzhě",
                  font=self.f_lg, bg="#f0f0f0").pack()
+
+        # Difficulty selector
+        df = tk.Frame(p, bg="#f0f0f0")
+        df.pack(fill="x", pady=4)
+        self.diff_btns = {}
+        for key, label in DIFFICULTIES.items():
+            active = (key == self.difficulty)
+            bg = "#27ae60" if active else "#95a5a6"
+            btn = tk.Button(df, text=label, font=self.f_btn, bg=bg, fg="white",
+                            activebackground=bg, activeforeground="white",
+                            command=lambda k=key: self.set_difficulty(k))
+            btn.pack(side="left", fill="x", expand=True, padx=1)
+            self.diff_btns[key] = btn
 
         tf = tk.Frame(p, bg="#fff8e1", relief="solid", bd=1)
         tf.pack(fill="x", pady=4)
@@ -587,8 +596,22 @@ class App:
                   font=self.f_sm, command=self.new_game
                   ).pack(fill="x", pady=(3, 0))
 
+    def set_difficulty(self, key):
+        if key == self.difficulty:
+            return
+        self.difficulty = key
+        self._update_diff_buttons()
+        self.new_game()
+
+    def _update_diff_buttons(self):
+        for key, btn in self.diff_btns.items():
+            if key == self.difficulty:
+                btn.config(bg="#27ae60", activebackground="#27ae60")
+            else:
+                btn.config(bg="#95a5a6", activebackground="#95a5a6")
+
     def new_game(self):
-        world = generate_world()
+        world = generate_world(self.difficulty)
         self.player = world["player"]
         self.landmarks = world["landmarks"]
         self.destinations = world["destinations"]
@@ -615,14 +638,20 @@ class App:
         self.revive_cooldown_until = -1
 
         self.log_clear()
+        if self.difficulty == "hard":
+            self.log("困难模式:有灾害!灾害有 3×3 危险区,进入即死。"
+                     "其中一个工地已经塌方。",
+                     "danger",
+                     "kùnnán móshì: yǒu zāihài! zāihài yǒu 3×3 wēixiǎn qū, "
+                     "jìnrù jí sǐ. qízhōng yī gè gōngdì yǐjīng tāfāng.")
+        else:
+            self.log("简单模式:没有灾害,只需找到目的地。", "sys",
+                     "jiǎndān móshì: méiyǒu zāihài, zhǐ xū zhǎodào mùdìdì.")
+
         self.log(f"你迷路了。体力:{STAMINA} 步。共 8 个任务。", "sys",
                  f"nǐ mílù le. tǐlì: {STAMINA} bù. gòng 8 gè rènwu.")
         self.log("按「问路」向当地人打听,再走过去。", "sys",
                  "àn “wènlù” xiàng dāngdìrén dǎtīng, zài zǒu guòqù.")
-        self.log("灾害有 3×3 危险区;进入即死。其中一个工地已经塌方。",
-                 "danger",
-                 "zāihài yǒu 3×3 wēixiǎn qū; jìnrù jí sǐ. "
-                 "qízhōng yī gè gōngdì yǐjīng tāfāng.")
         self.log(f"餐厅 +{REST_RECOVER}/{REST_COOLDOWN}cd, "
                  f"酒店 +{HOTEL_RECOVER}/{HOTEL_COOLDOWN}cd, "
                  f"医院复活/{REVIVE_COOLDOWN}cd.", "sys",
@@ -632,7 +661,8 @@ class App:
 
         self._refresh_target_panel()
         self.update_fov()
-        self.check_disaster_fov()
+        if self.difficulty == "hard":
+            self.check_disaster_fov()
         self.refresh_lm_labels()
         self.draw()
         self.update_status()
@@ -708,22 +738,23 @@ class App:
         self.turn += 1
         self.update_fov()
 
-        killer = self.disaster_killer()
-        if killer is not None:
-            if not self.try_revive(killer):
-                self.end_game_killed(killer)
-                self.draw(); self.refresh_lm_labels(); self.update_status()
-                return
+        if self.difficulty == "hard":
+            killer = self.disaster_killer()
+            if killer is not None:
+                if not self.try_revive(killer):
+                    self.end_game_killed(killer)
+                    self.draw(); self.refresh_lm_labels(); self.update_status()
+                    return
 
-        self.move_disasters()
-        self.check_disaster_fov()
+            self.move_disasters()
+            self.check_disaster_fov()
 
-        killer = self.disaster_killer()
-        if killer is not None:
-            if not self.try_revive(killer):
-                self.end_game_killed(killer)
-                self.draw(); self.refresh_lm_labels(); self.update_status()
-                return
+            killer = self.disaster_killer()
+            if killer is not None:
+                if not self.try_revive(killer):
+                    self.end_game_killed(killer)
+                    self.draw(); self.refresh_lm_labels(); self.update_status()
+                    return
 
         self.check_recovery()
 
@@ -780,7 +811,8 @@ class App:
         self.revive_cooldown_until = self.turn + REVIVE_COOLDOWN
 
         self.update_fov()
-        self.check_disaster_fov()
+        if self.difficulty == "hard":
+            self.check_disaster_fov()
         self.draw()
         self.refresh_lm_labels()
         self.update_status()
@@ -905,21 +937,21 @@ class App:
         self.log(f"当地人:「{hint_cn}」", "local",
                  f"dāngdìrén: “{hint_py}”")
 
-        # NEW: danger warnings
-        nearby = [d for d in self.disasters
-                  if chebyshev(d.pos, self.player) <= WARN_RADIUS]
-        nearby.sort(key=lambda d: chebyshev(d.pos, self.player))
-        nearby = nearby[:3]
-        if nearby:
-            parts_cn = []
-            parts_py = []
-            for d in nearby:
-                cn, py = make_danger_warning(d, self.landmarks)
-                parts_cn.append(cn)
-                parts_py.append(py)
-            self.log("当地人:小心! " + " ".join(parts_cn),
-                     "danger",
-                     "dāngdìrén: xiǎoxīn! " + " ".join(parts_py))
+        if self.difficulty == "hard":
+            nearby = [d for d in self.disasters
+                      if chebyshev(d.pos, self.player) <= WARN_RADIUS]
+            nearby.sort(key=lambda d: chebyshev(d.pos, self.player))
+            nearby = nearby[:3]
+            if nearby:
+                parts_cn = []
+                parts_py = []
+                for d in nearby:
+                    cn, py = make_danger_warning(d, self.landmarks)
+                    parts_cn.append(cn)
+                    parts_py.append(py)
+                self.log("当地人:小心! " + " ".join(parts_cn),
+                         "danger",
+                         "dāngdìrén: xiǎoxīn! " + " ".join(parts_py))
 
     def update_status(self):
         extra_parts = []
@@ -950,7 +982,6 @@ class App:
         self.stamina_canvas.create_rectangle(0, 0, w * frac, 8,
                                              fill=color, outline="")
 
-    # ---------------- rendering ----------------
     def _draw_cooldown_badge(self, c, sx, sy, half, color, remaining):
         digits = len(str(remaining))
         badge_w = 6 + 4 * digits
@@ -986,12 +1017,12 @@ class App:
                            outline="#f1c40f", width=2, dash=(4, 2),
                            fill="#fffbe6", stipple="gray25")
 
-        # wider danger-detection box
-        dis_fov_size = (2*DISASTER_FOV_R + 1) * CELL
-        c.create_rectangle(px - dis_fov_size/2, py - dis_fov_size/2,
-                           px + dis_fov_size/2, py + dis_fov_size/2,
-                           outline="#e74c3c", width=1, dash=(2, 3),
-                           fill="")
+        if self.difficulty == "hard":
+            dis_fov_size = (2*DISASTER_FOV_R + 1) * CELL
+            c.create_rectangle(px - dis_fov_size/2, py - dis_fov_size/2,
+                               px + dis_fov_size/2, py + dis_fov_size/2,
+                               outline="#e74c3c", width=1, dash=(2, 3),
+                               fill="")
 
         half = 1.5 * CELL
 
@@ -1070,29 +1101,27 @@ class App:
                              sx + r*0.9, sy + r*0.7,
                              fill="#f39c12", outline="#333", width=1)
 
-        # Disasters — only visible within DISASTER_FOV_R
-        for d in self.disasters:
-            if chebyshev(d.pos, self.player) > DISASTER_FOV_R:
-                continue
-            sx, sy = to_screen(d.pos[0], d.pos[1])
-            img = self.disaster_images.get(d.type)
-            if img is not None:
-                c.create_image(sx, sy, image=img, anchor="center")
-            else:
-                c.create_oval(sx-6, sy-6, sx+6, sy+6,
-                              fill="#e74c3c", outline="white", width=1)
-            # RED 3×3 kill zone
-            c.create_rectangle(sx - half, sy - half, sx + half, sy + half,
-                               outline="#e74c3c", width=2, fill="")
-            c.create_rectangle(sx - half + 2, sy - half + 2,
-                               sx + half - 2, sy + half - 2,
-                               outline="#c0392b", width=1,
-                               dash=(2, 2), fill="")
+        if self.difficulty == "hard":
+            for d in self.disasters:
+                if chebyshev(d.pos, self.player) > DISASTER_FOV_R:
+                    continue
+                sx, sy = to_screen(d.pos[0], d.pos[1])
+                img = self.disaster_images.get(d.type)
+                if img is not None:
+                    c.create_image(sx, sy, image=img, anchor="center")
+                else:
+                    c.create_oval(sx-6, sy-6, sx+6, sy+6,
+                                  fill="#e74c3c", outline="white", width=1)
+                c.create_rectangle(sx - half, sy - half, sx + half, sy + half,
+                                   outline="#e74c3c", width=2, fill="")
+                c.create_rectangle(sx - half + 2, sy - half + 2,
+                                   sx + half - 2, sy + half - 2,
+                                   outline="#c0392b", width=1,
+                                   dash=(2, 2), fill="")
 
         c.create_oval(px-5, py-5, px+5, py+5,
                       fill="#f1c40f", outline="#222", width=2)
 
-    # ---------------- log ----------------
     def log(self, text, tag, pinyin=None):
         self.log_widget.config(state="normal")
         self.log_widget.insert("end", text + "\n", tag)
