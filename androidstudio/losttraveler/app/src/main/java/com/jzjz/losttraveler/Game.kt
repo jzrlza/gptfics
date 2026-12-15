@@ -319,7 +319,7 @@ class GameState {
 
     init { newGame() }
 
-    fun setDifficulty(mode: String) {
+    fun changeDifficulty(mode: String) {
         if (mode == difficulty) return
         difficulty = mode
         newGame()
