@@ -8,3 +8,4 @@
 # future --> scheduled/projected/predicted events
 
 # show graph, tell me it is 凹凸 or not
+# 凹女 凸男
