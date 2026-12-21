@@ -4,3 +4,5 @@
 # detective game
 # or be impostor
 # ඞ
+
+# will also features negation as well
