@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """
+个
+
 Hungry Traveler · 饥饿的旅行者 · Jī'è de lǚxíngzhě
 Learn Chinese by buying food & drinks. Japanese mode with furigana.
 Currency: internal values are CNY; Japanese mode displays in yen.

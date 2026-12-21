@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """
+在
+
 迷路旅行者 · 迷子の旅人  —  Lost Traveler v7.0 (中文 / 日本語)
 
 New in v7.0
