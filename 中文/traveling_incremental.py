@@ -6,3 +6,5 @@
 # past --> view logs/estimations, and negations when estmation proven wrong
 # present --> screen stats
 # future --> scheduled/projected/predicted events
+
+# show graph, tell me it is 凹凸 or not
