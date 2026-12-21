@@ -8,21 +8,16 @@ import kotlin.random.Random
 
 const val MALA_BONUS_HUNGER = 5
 const val MALA_PRICE = 2.0
-
-// Travel-video income, paid for every PAYOUT_EVERY minutes survived.
 const val INCOME_MIN = 40
 const val INCOME_MAX = 70
 const val PAYOUT_EVERY = 60
+const val JPY_FACTOR = 48.0   // 1 CNY ≈ 24 JPY, ×2 for Japan food price level
 
 data class ShopEntry(val key: String, val price: Double, val stock: Int)
-
 data class Owned(val key: String, val price: Double, val mala: Boolean)
-
 data class Cooking(val key: String, val price: Double, val mala: Boolean, val remaining: Int)
-
 data class Stack(val key: String, val mala: Boolean, val count: Int)
 
-/** Immutable picture of the game, which is what the screen draws. */
 data class UiState(
     val money: Double,
     val hunger: Int,
@@ -39,6 +34,7 @@ data class UiState(
     val qty: Map<String, Int>,
     val chat: List<ChatLine>,
     val pendingFine: Int,
+    val lang: String,
 )
 
 sealed interface ChangeResult {
@@ -47,7 +43,6 @@ sealed interface ChangeResult {
     data class CannotAfford(val fine: Int) : ChangeResult
 }
 
-/** Game rules only. No Android imports. */
 class Game(private val random: Random = Random.Default) {
     private var money = 800.0
     private var hunger = 100.0
@@ -57,6 +52,7 @@ class Game(private val random: Random = Random.Default) {
     private var lastIncome = 0
     private var gameOver = false
     private var themeKey = ""
+    private var lang = "zh"
     private val shop = mutableListOf<ShopEntry>()
     private val inventory = mutableListOf<Owned>()
     private val cooking = mutableListOf<Cooking>()
@@ -64,8 +60,11 @@ class Game(private val random: Random = Random.Default) {
     private val qty = mutableMapOf<String, Int>()
     private val chat = mutableListOf<ChatLine>()
 
-    init {
-        restart()
+    init { restart() }
+
+    fun setLanguage(newLang: String) {
+        if (newLang == lang) return
+        lang = newLang
     }
 
     fun restart() {
@@ -84,7 +83,6 @@ class Game(private val random: Random = Random.Default) {
         moveToNewPlace()
     }
 
-    /** Call once after each action; the income badge is shown one time. */
     fun snapshot(): UiState {
         val state = UiState(
             money = money,
@@ -103,20 +101,15 @@ class Game(private val random: Random = Random.Default) {
             qty = qty.toMap(),
             chat = chat.takeLast(30),
             pendingFine = fine(),
+            lang = lang,
         )
         lastIncome = 0
         return state
     }
 
-    fun toggleMala(key: String) {
-        if (!mala.remove(key)) mala.add(key)
-    }
+    fun toggleMala(key: String) { if (!mala.remove(key)) mala.add(key) }
+    fun setQty(key: String, value: Int) { qty[key] = value.coerceIn(1, 6) }
 
-    fun setQty(key: String, value: Int) {
-        qty[key] = value.coerceIn(1, 6)
-    }
-
-    /** Returns a message when the player cannot afford even one. */
     fun buy(key: String): String? {
         if (gameOver) return null
         val index = shop.indexOfFirst { it.key == key }
@@ -124,14 +117,15 @@ class Game(private val random: Random = Random.Default) {
         val entry = shop[index]
         val isMala = key in MALA_ITEMS && key in mala
         val unit = entry.price + if (isMala) MALA_PRICE else 0.0
-
         var count = min(qty[key] ?: 1, entry.stock)
         count = min(count, (money / unit).toInt())
         if (count <= 0) {
-            return "你需要 ${yuan(unit)}，但你只有 ${yuan(money)}。\n" +
-                    "Nǐ xūyào ${yuan(unit)}, dàn nǐ zhǐyǒu ${yuan(money)}."
+            return if (lang == "ja") {
+                "必要: ${money(unit, "ja")}、所持: ${money(money, "ja")}。お金が足りません。"
+            } else {
+                "需要 ${money(unit, "zh")}，但只有 ${money(money, "zh")}。钱不够。"
+            }
         }
-
         shop[index] = entry.copy(stock = entry.stock - count)
         money -= unit * count
         val prep = ITEMS.getValue(key).prep
@@ -139,7 +133,7 @@ class Game(private val random: Random = Random.Default) {
             if (prep > 0) cooking.add(Cooking(key, unit, isMala, prep))
             else inventory.add(Owned(key, unit, isMala))
         }
-        addOrderChat("你 Nǐ", key, count)
+        addOrderChat("你 Nǐ", "あなた", key, count)
         tick()
         return null
     }
@@ -220,9 +214,7 @@ class Game(private val random: Random = Random.Default) {
             hunger = max(0.0, hunger)
             thirst = max(0.0, thirst)
             gameOver = true
-        } else {
-            payContentIncome()
-        }
+        } else payContentIncome()
     }
 
     private fun payContentIncome() {
@@ -232,13 +224,12 @@ class Game(private val random: Random = Random.Default) {
             lastIncome += amount
             nextPayout += PAYOUT_EVERY
             val n = numToZhPy(amount)
-            addChat(
-                ChatLine(
-                    "收入 Shōurù",
-                    "你的美食旅行视频赚了${n.zh}元！",
-                    "Nǐ de měishí lǚxíng shìpín zhuànle ${n.py} yuán!",
-                )
-            )
+            addChat(ChatLine(
+                "收入 Shōurù", "収入",
+                "你的美食旅行视频赚了${n.zh}元！",
+                "Nǐ de měishí lǚxíng shìpín zhuànle ${n.py} yuán!",
+                "グルメ<旅行|りょこう>の<動画|どうが>で${money(amount.toDouble(), "ja")}<稼|かせ>いだ！",
+            ))
         }
     }
 
@@ -255,7 +246,7 @@ class Game(private val random: Random = Random.Default) {
             if (wanted > 0) {
                 val actual = min(wanted, s.stock)
                 shop[i] = s.copy(stock = s.stock - actual)
-                addOrderChat("顾客 Gùkè", s.key, actual)
+                addOrderChat("顾客 Gùkè", "客", s.key, actual)
             }
         }
     }
@@ -265,17 +256,18 @@ class Game(private val random: Random = Random.Default) {
         while (chat.size > 60) chat.removeAt(0)
     }
 
-    private fun addOrderChat(speaker: String, key: String, count: Int) {
+    private fun addOrderChat(speakerZh: String, speakerJa: String, key: String, count: Int) {
         val item = ITEMS.getValue(key)
-        val mw = measureWord(key)
-        val n = numToZhPyMeasure(count)
-        val template = ORDER_TEMPLATES.random(random)
-        val zh = template.zh.replace("{N}", n.zh).replace("{MW}", mw.zh).replace("{ITEM}", item.zh)
-        val py = template.py.replace("{NPY}", n.py).replace("{MWPY}", mw.py)
-            .replace("{ITEMPY}", item.py)
-        addChat(ChatLine(speaker, zh, py))
+        val (mwZh, mwPy, mwJa) = measureWord(key)
+        val nZh = numToZhPyMeasure(count)
+        val nJa = count.toString()
+        val tpl = ORDER_TEMPLATES.random(random)
+        val zh = tpl.zh.replace("{N}", nZh.zh).replace("{MW}", mwZh).replace("{ITEM}", item.zh)
+        val py = tpl.py.replace("{NPY}", nZh.py).replace("{MWPY}", mwPy).replace("{ITEMPY}", item.py)
+        val ja = tpl.ja.replace("{NJA}", nJa).replace("{MWJA}", mwJa).replace("{ITEMJA}", item.ja)
+        addChat(ChatLine(speakerZh, speakerJa, zh, py, ja))
         val reply = BOSS_REPLIES.random(random)
-        addChat(ChatLine("老板 Lǎobǎn", reply.zh, reply.py))
+        addChat(ChatLine("老板 Lǎobǎn", "大将", reply.zh, reply.py, reply.ja))
     }
 
     private fun randomPrice(key: String): Double {
@@ -304,4 +296,90 @@ class Game(private val random: Random = Random.Default) {
     }
 }
 
+// ---------- Currency formatting ----------
 fun yuan(value: Double): String = String.format(java.util.Locale.US, "%.1f¥", value)
+
+fun money(value: Double, lang: String): String {
+    return if (lang == "ja") {
+        "¥" + String.format(java.util.Locale.US, "%,d",
+            kotlin.math.round(value * JPY_FACTOR).toLong())
+    } else {
+        String.format(java.util.Locale.US, "%.1f¥", value)
+    }
+}
+
+// ---------- Numbers ----------
+data class ZhPy(val zh: String, val py: String)
+
+private val ZH_D = arrayOf("", "一", "二", "三", "四", "五", "六", "七", "八", "九")
+private val PY_D = arrayOf("", "yī", "èr", "sān", "sì", "wǔ", "liù", "qī", "bā", "jiǔ")
+private val VOWELS = "aeiouāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ".toSet()
+
+private fun joinPy(a: String, b: String): String {
+    if (a.isEmpty()) return b
+    if (b.isEmpty()) return a
+    val first = b.first()
+    val sep = if (first.lowercaseChar() in VOWELS) "'" else ""
+    return "$a$sep$b"
+}
+
+fun numToZhPy(n: Int): ZhPy {
+    if (n < 0 || n > 1000) return ZhPy("", "")
+    if (n == 0) return ZhPy("零", "líng")
+    if (n == 1000) return ZhPy("一千", "yīqiān")
+    if (n >= 100) {
+        val hundreds = n / 100
+        val rest = n % 100
+        val zh = ZH_D[hundreds] + "百"
+        val py = PY_D[hundreds] + "bǎi"
+        if (rest == 0) return ZhPy(zh, py)
+        val r = numToZhPy(rest)
+        return when {
+            rest < 10 -> ZhPy(zh + "零" + r.zh, "$py líng ${r.py}")
+            rest < 20 -> ZhPy(zh + "一" + r.zh, "$py ${joinPy("yī", r.py)}")
+            else -> ZhPy(zh + r.zh, "$py ${r.py}")
+        }
+    }
+    if (n < 10) return ZhPy(ZH_D[n], PY_D[n])
+    if (n == 10) return ZhPy("十", "shí")
+    if (n < 20) return ZhPy("十" + ZH_D[n - 10], joinPy("shí", PY_D[n - 10]))
+    val tens = n / 10
+    val ones = n % 10
+    var zh = ZH_D[tens] + "十"
+    var py = joinPy(PY_D[tens], "shí")
+    if (ones > 0) {
+        zh += ZH_D[ones]
+        py = joinPy(py, PY_D[ones])
+    }
+    return ZhPy(zh, py)
+}
+
+fun numToZhPyMeasure(n: Int): ZhPy {
+    if (n == 2) return ZhPy("两", "liǎng")
+    return numToZhPy(n)
+}
+
+private val JA_D = arrayOf("", "いち", "に", "さん", "よん", "ご", "ろく", "なな", "はち", "きゅう")
+private val JA_HYAKU = arrayOf("", "ひゃく", "にひゃく", "さんびゃく", "よんひゃく",
+    "ごひゃく", "ろっぴゃく", "ななひゃく", "はっぴゃく", "きゅうひゃく")
+
+fun numToJa(n: Int): String {
+    if (n < 0 || n > 1000) return ""
+    if (n == 0) return "れい"
+    if (n == 1000) return "せん"
+    if (n >= 100) {
+        val h = n / 100
+        val rest = n % 100
+        val prefix = JA_HYAKU[h]
+        if (rest == 0) return prefix
+        return prefix + numToJa(rest)
+    }
+    if (n < 10) return JA_D[n]
+    if (n == 10) return "じゅう"
+    if (n < 20) return "じゅう" + JA_D[n - 10]
+    val tens = n / 10
+    val ones = n % 10
+    var result = JA_D[tens] + "じゅう"
+    if (ones > 0) result += JA_D[ones]
+    return result
+}

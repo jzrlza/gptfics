@@ -5,54 +5,109 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 
-sealed interface GameDialog {
-    data class Message(val title: String, val text: String) : GameDialog
-    data class ConfirmLeave(val fine: Int) : GameDialog
-}
+data class DialogState(
+    val title: String,
+    val message: String,
+    val confirmLabel: String,
+    val cancelLabel: String? = null,
+    val onConfirm: () -> Unit = {},
+)
 
-/** Keeps the game alive across screen rotation. */
 class GameViewModel : ViewModel() {
     private val game = Game()
-
     var ui by mutableStateOf(game.snapshot())
         private set
-
-    var dialog by mutableStateOf<GameDialog?>(null)
+    var dialog by mutableStateOf<DialogState?>(null)
         private set
 
-    private fun act(block: Game.() -> Unit) {
-        game.block()
-        ui = game.snapshot()
+    private fun refresh() { ui = game.snapshot() }
+
+    fun setLanguage(lang: String) {
+        game.setLanguage(lang)
+        refresh()
     }
 
-    fun toggleMala(key: String) = act { toggleMala(key) }
-    fun setQty(key: String, value: Int) = act { setQty(key, value) }
-    fun eatInventory(key: String, mala: Boolean) = act { eatInventory(key, mala) }
-    fun eatCooking(index: Int) = act { eatCooking(index) }
-    fun waitShort() = act { waitShort() }
-    fun waitLong() = act { waitLong() }
-    fun restart() = act { restart() }
+    fun toggleMala(key: String) { game.toggleMala(key); refresh() }
 
-    fun buy(key: String) = act {
-        buy(key)?.let {
-            dialog = GameDialog.Message("钱不够 Qián bù gòu", it)
-        }
+    fun setQty(key: String, value: Int) {
+        game.setQty(key, value)
+        refresh()
     }
 
-    fun changeLocation(confirmed: Boolean = false) = act {
-        dialog = when (val result = changeLocation(confirmed)) {
-            is ChangeResult.Done -> null
-            is ChangeResult.NeedConfirm -> GameDialog.ConfirmLeave(result.fine)
-            is ChangeResult.CannotAfford -> GameDialog.Message(
-                "罚款 Fákuǎn",
-                "你有未处理的订单，需要支付罚款 ${result.fine}¥，但你的钱不够。先把东西吃掉吧！\n" +
-                        "Nǐ yǒu wèi chǔlǐ de dìngdān, xūyào zhīfù fákuǎn ${result.fine} yuán, " +
-                        "dàn nǐ de qián bù gòu. Xiān bǎ dōngxi chī diào ba!",
+    fun buy(key: String) {
+        val err = game.buy(key)
+        if (err != null) {
+            dialog = DialogState(
+                title = if (ui.lang == "ja") "お金が足りない" else "钱不够 Qián bù gòu",
+                message = err,
+                confirmLabel = "OK",
+                onConfirm = {},
             )
         }
+        refresh()
     }
 
-    fun dismissDialog() {
+    fun eatInventory(key: String, mala: Boolean) {
+        game.eatInventory(key, mala)
+        refresh()
+    }
+
+    fun eatCooking(index: Int) {
+        game.eatCooking(index)
+        refresh()
+    }
+
+    fun waitShort() { game.waitShort(); refresh() }
+    fun waitLong() { game.waitLong(); refresh() }
+
+    fun changeLocation() {
+        val isJa = ui.lang == "ja"
+        when (val result = game.changeLocation()) {
+            is ChangeResult.Done -> refresh()
+            is ChangeResult.NeedConfirm -> {
+                val fineText = money(result.fine.toDouble(), if (isJa) "ja" else "zh")
+                val title = if (isJa) "移動" else "换地方 Huàn dìfang"
+                val msg = if (isJa) {
+                    "未処理のオーダーがあります。罰金: $fineText。移動しますか？"
+                } else {
+                    "You have unprocessed orders. Fine: $fineText. Leave?"
+                }
+                dialog = DialogState(
+                    title = title,
+                    message = msg,
+                    confirmLabel = if (isJa) "移動" else "Leave",
+                    cancelLabel = if (isJa) "キャンセル" else "Cancel",
+                    onConfirm = {
+                        game.changeLocation(confirmed = true)
+                        refresh()
+                    },
+                )
+            }
+            is ChangeResult.CannotAfford -> {
+                val fineText = money(result.fine.toDouble(), if (isJa) "ja" else "zh")
+                val title = if (isJa) "罰金が払えない" else "罚款付不起"
+                val msg = if (isJa) {
+                    "罰金は $fineText ですが、お金が足りません。先に食べてください。"
+                } else {
+                    "Fine is $fineText, but you don't have enough. Eat something first."
+                }
+                dialog = DialogState(
+                    title = title,
+                    message = msg,
+                    confirmLabel = "OK",
+                    onConfirm = {},
+                )
+            }
+        }
+    }
+
+    fun dismissDialog() { dialog = null }
+
+    fun confirmDialog() {
+        val d = dialog ?: return
+        d.onConfirm()
         dialog = null
     }
+
+    fun restart() { game.restart(); refresh() }
 }
