@@ -1,0 +1,3 @@
+# time grammar the game
+# where people work, travel, earn money and it increase accordingto how you describe or command them in chinese/japanese
+
