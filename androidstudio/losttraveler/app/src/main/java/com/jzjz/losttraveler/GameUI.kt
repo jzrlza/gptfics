@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.min
@@ -49,6 +50,126 @@ private fun rememberDrawable(name: String): ImageBitmap? {
     }
 }
 
+// ---------- Ruby text ----------
+// Renders "<友達|ともだち>の<家|いえ>" as columns: reading above text, plain text
+// aligned with ruby text. Plain chars reserve a small empty row so all
+// columns have the same height.
+@Composable
+private fun RubySegment(
+    text: String,
+    reading: String?,
+    fontSize: TextUnit,
+    textColor: Color,
+    rubyColor: Color,
+) {
+    val rubySize = fontSize * 0.55f
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (reading != null) {
+            Text(
+                text = reading,
+                fontSize = rubySize,
+                color = rubyColor,
+                maxLines = 1,
+                softWrap = false,
+                lineHeight = rubySize,
+            )
+        } else {
+            Text(
+                text = " ",
+                fontSize = rubySize,
+                color = Color.Transparent,
+                maxLines = 1,
+                softWrap = false,
+                lineHeight = rubySize,
+            )
+        }
+        Text(
+            text = text,
+            fontSize = fontSize,
+            color = textColor,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
+private fun RubyText(
+    markup: String,
+    fontSize: TextUnit,
+    textColor: Color,
+    rubyColor: Color = Color(0xFF999999),
+    modifier: Modifier = Modifier,
+) {
+    val segments = remember(markup) { parseRuby(markup) }
+    Row(modifier, verticalAlignment = Alignment.Bottom) {
+        for ((text, reading) in segments) {
+            RubySegment(text, reading, fontSize, textColor, rubyColor)
+        }
+    }
+}
+
+// ---------- Top controls: language + difficulty ----------
+@Composable
+private fun TopControls(vm: GameState) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            LanguageButton("zh", "中文", vm, Modifier.weight(1f))
+            LanguageButton("ja", "日本語", vm, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            DifficultyButton("easy", vm, Modifier.weight(1f))
+            DifficultyButton("hard", vm, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun LanguageButton(
+    mode: String, label: String, vm: GameState, modifier: Modifier,
+) {
+    val active = vm.lang == mode
+    Button(
+        onClick = { vm.switchLanguage(mode) },
+        modifier = modifier.height(38.dp),
+        contentPadding = PaddingValues(2.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (active) Color(0xFF2C3E50) else Color(0xFF95A5A6),
+        ),
+    ) {
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun DifficultyButton(mode: String, vm: GameState, modifier: Modifier) {
+    val active = vm.difficulty == mode
+    Button(
+        onClick = { vm.changeDifficulty(mode) },
+        modifier = modifier.height(42.dp),
+        contentPadding = PaddingValues(2.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (active) Color(0xFF27AE60) else Color(0xFF95A5A6),
+        ),
+    ) {
+        if (vm.lang == "ja") {
+            val label = if (mode == "easy") "<簡単|かんたん>" else "<難|むずか>しい"
+            RubyText(label, fontSize = 11.sp, textColor = Color.White, rubyColor = Color(0xFFE8F5E9))
+        } else {
+            val label = if (mode == "easy") "简单 Jiǎndān" else "困难 Kùnnán"
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+// ---------- Screen ----------
 @Composable
 fun LostTravelerScreen(vm: GameState = remember { GameState() }) {
     Column(
@@ -58,11 +179,9 @@ fun LostTravelerScreen(vm: GameState = remember { GameState() }) {
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // 0. Difficulty selector (very top)
-        DifficultyRow(vm)
+        TopControls(vm)
         Spacer(Modifier.height(6.dp))
 
-        // 1. Map
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -73,88 +192,56 @@ fun LostTravelerScreen(vm: GameState = remember { GameState() }) {
             MapCanvas(vm, Modifier.fillMaxSize())
         }
 
-        // 2. 地图 dìtú · map
         SelectionContainer {
+            val label = if (vm.lang == "ja") "地図(ちず) · map" else "地图 dìtú · map"
             Text(
-                "地图 dìtú · map",
-                fontSize = 11.sp,
-                color = Color(0xFF555555),
+                label,
+                fontSize = 11.sp, color = Color(0xFF555555),
                 textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
             )
         }
 
-        // 3. Target
         TargetCard(vm)
         Spacer(Modifier.height(6.dp))
-
-        // 4. Stamina
         StaminaBar(vm)
         Spacer(Modifier.height(8.dp))
-
-        // 5. Controller
         DirectionGrid(vm)
         Spacer(Modifier.height(8.dp))
-
-        // 6. 问路 button
         Button(
             onClick = { vm.ask() },
             enabled = !vm.gameOver,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF39C12)),
-        ) { Text("问路  wènlù", fontWeight = FontWeight.Bold) }
+        ) {
+            if (vm.lang == "ja") {
+                RubyText("<道|みち>を<聞|き>く · ask a local",
+                    fontSize = 11.sp, textColor = Color.White, rubyColor = Color(0xFFFFF3E0))
+            } else {
+                Text("问路  wènlù", fontWeight = FontWeight.Bold)
+            }
+        }
         Spacer(Modifier.height(8.dp))
-
-        // 7. Chat log
         LogView(vm)
         Spacer(Modifier.height(8.dp))
-
-        // 8. Landmarks
         LandmarkList(vm)
         Spacer(Modifier.height(8.dp))
-
-        // 9. Restart
         Button(onClick = { vm.newGame() }, modifier = Modifier.fillMaxWidth()) {
-            Text("重新开始 Chóngxīn kāishǐ")
+            if (vm.lang == "ja") {
+                RubyText("<最初|さいしょ>から · Restart", fontSize = 11.sp, textColor = Color.White)
+            } else {
+                Text("重新开始 Chóngxīn kāishǐ")
+            }
         }
     }
 }
 
-@Composable
-private fun DifficultyRow(vm: GameState) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        DifficultyButton("easy", "简单 Jiǎndān", vm, Modifier.weight(1f))
-        DifficultyButton("hard", "困难 Kùnnán", vm, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun DifficultyButton(
-    mode: String, label: String, vm: GameState, modifier: Modifier,
-) {
-    val active = vm.difficulty == mode
-    Button(
-        onClick = { vm.changeDifficulty(mode) },
-        modifier = modifier.height(42.dp),
-        contentPadding = PaddingValues(2.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (active) Color(0xFF27AE60) else Color(0xFF95A5A6),
-        ),
-    ) {
-        Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
+// ---------- Map ----------
 @Composable
 private fun MapCanvas(vm: GameState, modifier: Modifier = Modifier) {
-    val landmarkBitmaps = GameData.LANDMARKS.associate { it.cn to rememberDrawable(it.drawable) }
-    val destBitmaps     = GameData.DESTINATIONS.associate { it.cn to rememberDrawable(it.drawable) }
-    val disasterBitmaps = GameData.DISASTER_SPRITES.associate { it.cn to rememberDrawable(it.drawable) }
+    val landmarkBitmaps = GameData.LANDMARKS.associate { it.id to rememberDrawable(it.drawable) }
+    val destBitmaps     = GameData.DESTINATIONS.associate { it.id to rememberDrawable(it.drawable) }
+    val disasterBitmaps = GameData.DISASTER_SPRITES.associate { it.id to rememberDrawable(it.drawable) }
 
     Canvas(modifier = modifier) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
@@ -174,17 +261,8 @@ private fun MapCanvas(vm: GameState, modifier: Modifier = Modifier) {
         val py = (GRID - 1 - vm.player.y) * cell + cell / 2f
 
         val fovSize = (2 * FOV_R + 1) * cell
-        drawRect(
-            color = Color(0x33F1C40F),
-            topLeft = Offset(px - fovSize / 2f, py - fovSize / 2f),
-            size = Size(fovSize, fovSize),
-        )
-        drawRect(
-            color = Color(0xFFF1C40F),
-            topLeft = Offset(px - fovSize / 2f, py - fovSize / 2f),
-            size = Size(fovSize, fovSize),
-            style = Stroke(width = 2f),
-        )
+        drawRect(Color(0x33F1C40F), Offset(px - fovSize / 2f, py - fovSize / 2f), Size(fovSize, fovSize))
+        drawRect(Color(0xFFF1C40F), Offset(px - fovSize / 2f, py - fovSize / 2f), Size(fovSize, fovSize), style = Stroke(2f))
 
         if (vm.difficulty == "hard") {
             val disFovSize = (2 * DISASTER_FOV_R + 1) * cell
@@ -198,25 +276,22 @@ private fun MapCanvas(vm: GameState, modifier: Modifier = Modifier) {
         val half = 1.5f * cell
 
         for (def in GameData.LANDMARKS) {
-            val pos = vm.landmarks[def.cn] ?: continue
+            val pos = vm.landmarks[def.id] ?: continue
             val center = toScreen(pos.x, pos.y)
-            val bmp = landmarkBitmaps[def.cn]
+            val bmp = landmarkBitmaps[def.id]
             if (bmp != null) {
                 val s = (3 * cell).toInt().coerceAtLeast(1)
-                drawImage(
-                    image = bmp,
-                    dstOffset = IntOffset((center.x - s / 2f).toInt(),
-                        (center.y - s / 2f).toInt()),
-                    dstSize = IntSize(s, s),
-                )
+                drawImage(bmp,
+                    dstOffset = IntOffset((center.x - s / 2f).toInt(), (center.y - s / 2f).toInt()),
+                    dstSize = IntSize(s, s))
             } else {
                 drawCircle(def.color, cell * 0.5f, center)
             }
 
-            val cdUntil = when (def.cn) {
-                "酒店" -> vm.hotelCooldownUntil
-                "医院" -> vm.reviveCooldownUntil
-                "餐厅" -> vm.restCooldownUntil
+            val cdUntil = when (def.id) {
+                "hotel" -> vm.hotelCooldownUntil
+                "hospital" -> vm.reviveCooldownUntil
+                "restaurant" -> vm.restCooldownUntil
                 else -> -1
             }
             val remaining = if (cdUntil > vm.turn) cdUntil - vm.turn else 0
@@ -230,30 +305,24 @@ private fun MapCanvas(vm: GameState, modifier: Modifier = Modifier) {
                 drawRect(def.color, topLeft, boxSize, style = Stroke(2f))
             }
 
-            if (def.cn == "医院" && vm.turn >= vm.reviveCooldownUntil &&
+            if (def.id == "hospital" && vm.turn >= vm.reviveCooldownUntil &&
                 chebyshev(pos, vm.player) <= REVIVE_RADIUS) {
                 val r = half + 4f
-                drawDashedRect(
-                    Offset(center.x - r, center.y - r),
-                    Size(r * 2f, r * 2f),
-                    Color(0xFF16A085),
-                )
+                drawDashedRect(Offset(center.x - r, center.y - r),
+                    Size(r * 2f, r * 2f), Color(0xFF16A085))
             }
         }
 
         for (def in GameData.DESTINATIONS) {
-            if (!vm.isDestVisible(def.cn)) continue
-            val pos = vm.destinations[def.cn] ?: continue
+            if (!vm.isDestVisible(def.id)) continue
+            val pos = vm.destinations[def.id] ?: continue
             val center = toScreen(pos.x, pos.y)
-            val bmp = destBitmaps[def.cn]
+            val bmp = destBitmaps[def.id]
             if (bmp != null) {
                 val s = (3 * cell).toInt().coerceAtLeast(1)
-                drawImage(
-                    image = bmp,
-                    dstOffset = IntOffset((center.x - s / 2f).toInt(),
-                        (center.y - s / 2f).toInt()),
-                    dstSize = IntSize(s, s),
-                )
+                drawImage(bmp,
+                    dstOffset = IntOffset((center.x - s / 2f).toInt(), (center.y - s / 2f).toInt()),
+                    dstSize = IntSize(s, s))
             } else {
                 drawCircle(def.color, cell * 0.5f, center)
             }
@@ -262,7 +331,7 @@ private fun MapCanvas(vm: GameState, modifier: Modifier = Modifier) {
             val topLeft = Offset(center.x - half, center.y - half)
             val boxSize = Size(half * 2f, half * 2f)
             when {
-                def.cn in vm.visited -> {
+                def.id in vm.visited -> {
                     drawRect(Color(0xFF27AE60), topLeft, boxSize, style = Stroke(2f))
                     drawIntoCanvas { canvas ->
                         val p = android.graphics.Paint().apply {
@@ -271,11 +340,10 @@ private fun MapCanvas(vm: GameState, modifier: Modifier = Modifier) {
                             isAntiAlias = true
                         }
                         canvas.nativeCanvas.drawText(
-                            "✓", center.x + half - 4, center.y - half + cell, p
-                        )
+                            "✓", center.x + half - 4, center.y - half + cell, p)
                     }
                 }
-                def.cn == vm.currentTarget ->
+                def.id == vm.currentTarget ->
                     drawRect(Color(0xFFF39C12), topLeft, boxSize, style = Stroke(3f))
                 else ->
                     drawRect(Color(0xFFBBBBBB), topLeft, boxSize, style = Stroke(1f))
@@ -302,12 +370,9 @@ private fun MapCanvas(vm: GameState, modifier: Modifier = Modifier) {
                 val bmp = disasterBitmaps[d.type]
                 if (bmp != null) {
                     val s = (3 * cell).toInt().coerceAtLeast(1)
-                    drawImage(
-                        image = bmp,
-                        dstOffset = IntOffset((center.x - s / 2f).toInt(),
-                            (center.y - s / 2f).toInt()),
-                        dstSize = IntSize(s, s),
-                    )
+                    drawImage(bmp,
+                        dstOffset = IntOffset((center.x - s / 2f).toInt(), (center.y - s / 2f).toInt()),
+                        dstSize = IntSize(s, s))
                 } else {
                     drawCircle(Color(0xFFE74C3C), cell * 0.5f, center)
                 }
@@ -385,24 +450,36 @@ private fun DrawScope.drawCooldownBadge(
     }
 }
 
+// ---------- Target card ----------
 @Composable
 private fun TargetCard(vm: GameState) {
-    val def = GameData.DESTINATIONS.firstOrNull { it.cn == vm.currentTarget }
+    val def = GameData.ENT[vm.currentTarget]
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E1)),
     ) {
         Column(Modifier.padding(8.dp)) {
-            Text(
-                "目标 Mùbiāo · Target  (${vm.missionIdx + 1}/${vm.missionOrder.size})",
-                fontSize = 11.sp, color = Color(0xFF888888),
-            )
-            Text(vm.currentTarget, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text(def?.py ?: "", fontSize = 11.sp, color = Color(0xFF888888))
+            val header = if (vm.lang == "ja")
+                "目標(もくひょう) · Target  (${vm.missionIdx + 1}/${vm.missionOrder.size})"
+            else
+                "目标 Mùbiāo · Target  (${vm.missionIdx + 1}/${vm.missionOrder.size})"
+            if (vm.lang == "ja") {
+                RubyText("<目標|もくひょう> · Target  (${vm.missionIdx + 1}/${vm.missionOrder.size})",
+                    fontSize = 11.sp, textColor = Color(0xFF888888), rubyColor = Color(0xFF999999))
+            } else {
+                Text(header, fontSize = 11.sp, color = Color(0xFF888888))
+            }
+            if (vm.lang == "ja" && def != null) {
+                RubyText(def.ja, fontSize = 18.sp, textColor = Color.Black)
+            } else if (def != null) {
+                Text(def.cn, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(def.py, fontSize = 11.sp, color = Color(0xFF888888))
+            }
         }
     }
 }
 
+// ---------- Stamina bar ----------
 @Composable
 private fun StaminaBar(vm: GameState) {
     val frac = (vm.stamina.toFloat() / STAMINA_MAX).coerceIn(0f, 1f)
@@ -411,9 +488,11 @@ private fun StaminaBar(vm: GameState) {
         frac > 0.25f -> Color(0xFFF39C12)
         else -> Color(0xFFE74C3C)
     }
+    val staminaLabel = if (vm.lang == "ja") "体力(たいりょく) ${vm.stamina}/${STAMINA_MAX}"
+    else "体力 tǐlì ${vm.stamina}/${STAMINA_MAX}"
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("体力 tǐlì ${vm.stamina}/${STAMINA_MAX}", fontSize = 12.sp)
+            Text(staminaLabel, fontSize = 12.sp)
             Text("(${vm.player.x}, ${vm.player.y})",
                 fontSize = 12.sp, color = Color(0xFF888888))
         }
@@ -424,6 +503,7 @@ private fun StaminaBar(vm: GameState) {
     }
 }
 
+// ---------- Direction grid ----------
 @Composable
 private fun DirectionGrid(vm: GameState) {
     val enabled = !vm.gameOver
@@ -438,7 +518,13 @@ private fun DirectionGrid(vm: GameState) {
             Box(
                 Modifier.weight(1f).height(52.dp).background(Color(0xFFF1C40F)),
                 contentAlignment = Alignment.Center,
-            ) { Text("你", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+            ) {
+                if (vm.lang == "ja") {
+                    RubyText("<自分|じぶん>", fontSize = 10.sp, textColor = Color.Black)
+                } else {
+                    Text("你", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
             DirButton(Dir.RIGHT, vm, enabled, Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -458,40 +544,62 @@ private fun DirButton(dir: Dir, vm: GameState, enabled: Boolean, modifier: Modif
         contentPadding = PaddingValues(2.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3498DB)),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(dir.symbol, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(dir.py, fontSize = 9.sp)
+        if (vm.lang == "ja") {
+            RubyText(dir.ja, fontSize = 10.sp,
+                textColor = Color.White, rubyColor = Color(0xFFE8F4FD))
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val arrow = when (dir) {
+                    Dir.UP -> "↑ "; Dir.DOWN -> "↓ "; Dir.LEFT -> "← "; Dir.RIGHT -> "→ "
+                    Dir.UP_LEFT -> "↖ "; Dir.UP_RIGHT -> "↗ "
+                    Dir.DN_LEFT -> "↙ "; Dir.DN_RIGHT -> "↘ "
+                }
+                Text("$arrow${dir.cn}", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(dir.py, fontSize = 9.sp)
+            }
         }
     }
 }
 
+// ---------- Landmark list ----------
 @Composable
 private fun LandmarkList(vm: GameState) {
     Column(Modifier.fillMaxWidth()) {
-        Text("已知地点 Yǐzhī dìdiǎn · Known landmarks (x, y)",
-            fontSize = 11.sp, color = Color(0xFF666666))
+        if (vm.lang == "ja") {
+            RubyText("<知|し>っている<場所|ばしょ> · Known landmarks (x, y)",
+                fontSize = 11.sp, textColor = Color(0xFF666666))
+        } else {
+            Text("已知地点 Yǐzhī dìdiǎn · Known landmarks (x, y)",
+                fontSize = 11.sp, color = Color(0xFF666666))
+        }
         Spacer(Modifier.height(2.dp))
         for (def in GameData.LANDMARKS) {
-            val pos = vm.landmarks[def.cn] ?: continue
-            val cdUntil = when (def.cn) {
-                "酒店" -> vm.hotelCooldownUntil
-                "医院" -> vm.reviveCooldownUntil
-                "餐厅" -> vm.restCooldownUntil
+            val pos = vm.landmarks[def.id] ?: continue
+            val cdUntil = when (def.id) {
+                "hotel" -> vm.hotelCooldownUntil
+                "hospital" -> vm.reviveCooldownUntil
+                "restaurant" -> vm.restCooldownUntil
                 else -> -1
             }
             val cdSuffix = if (cdUntil > vm.turn) " [${cdUntil - vm.turn}]" else ""
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).background(def.color))
                 Spacer(Modifier.width(4.dp))
-                Text("${def.cn} (${pos.x},${pos.y})${cdSuffix}",
-                    fontSize = 11.sp, color = Color(0xFF333333))
-                Spacer(Modifier.width(6.dp))
-                Text(def.py, fontSize = 9.sp, color = Color(0xFF999999))
+                if (vm.lang == "ja") {
+                    RubyText("${def.ja} (${pos.x},${pos.y})${cdSuffix}",
+                        fontSize = 11.sp, textColor = Color(0xFF333333))
+                } else {
+                    Text("${def.cn} (${pos.x},${pos.y})${cdSuffix}",
+                        fontSize = 11.sp, color = Color(0xFF333333))
+                    Spacer(Modifier.width(6.dp))
+                    Text(def.py, fontSize = 9.sp, color = Color(0xFF999999))
+                }
             }
         }
     }
 }
 
+// ---------- Log ----------
 @Composable
 private fun LogView(vm: GameState) {
     val scroll = rememberScrollState()
@@ -517,10 +625,15 @@ private fun LogView(vm: GameState) {
                 LogKind.REVIVE -> Color(0xFF16A085)
                 LogKind.DANGER -> Color(0xFFE74C3C)
             }
-            Text(e.text, fontSize = 11.sp, color = c)
-            if (e.pinyin != null) {
-                Text("   ${e.pinyin}", fontSize = 9.sp,
-                    color = Color(0xFF999999), fontStyle = FontStyle.Italic)
+            if (vm.lang == "ja" && e.ja != null) {
+                RubyText(e.ja, fontSize = 10.sp, textColor = c,
+                    rubyColor = Color(0xFF999999))
+            } else {
+                Text(e.zh, fontSize = 11.sp, color = c)
+                if (e.py != null) {
+                    Text("   ${e.py}", fontSize = 9.sp,
+                        color = Color(0xFF999999), fontStyle = FontStyle.Italic)
+                }
             }
         }
     }

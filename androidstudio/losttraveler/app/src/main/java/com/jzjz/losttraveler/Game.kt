@@ -32,15 +32,17 @@ private val CUTOFF_ANGLE = atan(0.3)
 data class Pos(val x: Int, val y: Int)
 
 data class SpriteDef(
+    val id: String,
     val cn: String,
     val py: String,
     val en: String,
     val color: Color,
     val drawable: String,
+    val ja: String,      // ruby markup for Japanese mode, or plain kana
 )
 
 data class DisasterState(
-    val type: String,
+    val type: String,    // id
     var pos: Pos,
     val moving: Boolean,
     val speed: Int,
@@ -48,68 +50,126 @@ data class DisasterState(
     var seen: Boolean = false,
 )
 
-enum class Dir(val dx: Int, val dy: Int, val symbol: String, val py: String) {
-    UP(0, 1, "前", "qián"), DOWN(0, -1, "后", "hòu"),
-    LEFT(-1, 0, "左", "zuǒ"), RIGHT(1, 0, "右", "yòu"),
-    UP_LEFT(-1, 1, "左上", "zuǒshàng"), UP_RIGHT(1, 1, "右上", "yòushàng"),
-    DN_LEFT(-1, -1, "左下", "zuǒxià"), DN_RIGHT(1, -1, "右下", "yòuxià"),
+enum class Dir(
+    val dx: Int, val dy: Int,
+    val cn: String, val py: String, val ja: String,
+) {
+    UP(0, 1, "前", "qián", "↑ <前|まえ>"),
+    DOWN(0, -1, "后", "hòu", "↓ <後|うし>ろ"),
+    LEFT(-1, 0, "左", "zuǒ", "← <左|ひだり>"),
+    RIGHT(1, 0, "右", "yòu", "→ <右|みぎ>"),
+    UP_LEFT(-1, 1, "左上", "zuǒshàng", "↖ <左上|ひだりうえ>"),
+    UP_RIGHT(1, 1, "右上", "yòushàng", "↗ <右上|みぎうえ>"),
+    DN_LEFT(-1, -1, "左下", "zuǒxià", "↙ <左下|ひだりした>"),
+    DN_RIGHT(1, -1, "右下", "yòuxià", "↘ <右下|みぎした>"),
 }
 
 enum class LogKind { SYS, ME, LOCAL, WIN, ERR, REVIVE, DANGER }
-data class LogEntry(val text: String, val pinyin: String?, val kind: LogKind)
+data class LogEntry(
+    val zh: String, val py: String?, val ja: String?, val kind: LogKind,
+)
 
 object GameData {
     val LANDMARKS = listOf(
-        SpriteDef("酒店", "jiǔdiàn", "Hotel", Color(0xFFE74C3C), "hotel"),
-        SpriteDef("火车站", "huǒchēzhàn", "Train Station", Color(0xFFF39C12), "train_station"),
-        SpriteDef("医院", "yīyuàn", "Hospital", Color(0xFF16A085), "hospital"),
-        SpriteDef("银行", "yínháng", "Bank", Color(0xFF2980B9), "bank"),
-        SpriteDef("公园", "gōngyuán", "Park", Color(0xFF27AE60), "park"),
-        SpriteDef("地铁站", "dìtiězhàn", "Subway", Color(0xFFD35400), "subway"),
-        SpriteDef("博物馆", "bówùguǎn", "Museum", Color(0xFF8E44AD), "museum"),
-        SpriteDef("餐厅", "cāntīng", "Restaurant", Color(0xFFC0392B), "restaurant"),
-        SpriteDef("机场", "jīchǎng", "Airport", Color(0xFF34495E), "airport"),
+        SpriteDef("hotel", "酒店", "jiǔdiàn", "Hotel", Color(0xFFE74C3C), "hotel", "ホテル"),
+        SpriteDef("station", "火车站", "huǒchēzhàn", "Train Station", Color(0xFFF39C12), "train_station", "<駅|えき>"),
+        SpriteDef("hospital", "医院", "yīyuàn", "Hospital", Color(0xFF16A085), "hospital", "<病院|びょういん>"),
+        SpriteDef("bank", "银行", "yínháng", "Bank", Color(0xFF2980B9), "bank", "<銀行|ぎんこう>"),
+        SpriteDef("park", "公园", "gōngyuán", "Park", Color(0xFF27AE60), "park", "<公園|こうえん>"),
+        SpriteDef("subway", "地铁站", "dìtiězhàn", "Subway", Color(0xFFD35400), "subway", "<地下鉄|ちかてつ>"),
+        SpriteDef("museum", "博物馆", "bówùguǎn", "Museum", Color(0xFF8E44AD), "museum", "<博物館|はくぶつかん>"),
+        SpriteDef("restaurant", "餐厅", "cāntīng", "Restaurant", Color(0xFFC0392B), "restaurant", "レストラン"),
+        SpriteDef("airport", "机场", "jīchǎng", "Airport", Color(0xFF34495E), "airport", "<空港|くうこう>"),
     )
     val DESTINATIONS = listOf(
-        SpriteDef("朋友家", "péngyou jiā", "Friend's House", Color(0xFFFF6B9D), "friends_house"),
-        SpriteDef("会议中心", "huìyì zhōngxīn", "Conference Center", Color(0xFF4ECDC4), "conference_center"),
-        SpriteDef("超市", "chāoshì", "Supermarket", Color(0xFFFFD93D), "supermarket"),
-        SpriteDef("公司", "gōngsī", "Company Office", Color(0xFF6C5CE7), "company_office"),
-        SpriteDef("同学家", "tóngxué jiā", "Classmate's House", Color(0xFFA29BFE), "classmates_house"),
-        SpriteDef("图书馆", "túshūguǎn", "Library", Color(0xFFFD79A8), "library"),
-        SpriteDef("洗手间", "xǐshǒujiān", "Toilet", Color(0xFF00B894), "toilet"),
-        SpriteDef("学校", "xuéxiào", "School", Color(0xFFFDCB6E), "school"),
+        SpriteDef("friend", "朋友家", "péngyou jiā", "Friend's House", Color(0xFFFF6B9D), "friends_house", "<友達|ともだち>の<家|いえ>"),
+        SpriteDef("conf", "会议中心", "huìyì zhōngxīn", "Conference Center", Color(0xFF4ECDC4), "conference_center", "<会議場|かいぎじょう>"),
+        SpriteDef("market", "超市", "chāoshì", "Supermarket", Color(0xFFFFD93D), "supermarket", "スーパー"),
+        SpriteDef("company", "公司", "gōngsī", "Company Office", Color(0xFF6C5CE7), "company_office", "<会社|かいしゃ>"),
+        SpriteDef("classmate", "同学家", "tóngxué jiā", "Classmate's House", Color(0xFFA29BFE), "classmates_house", "<同級生|どうきゅうせい>の<家|いえ>"),
+        SpriteDef("library", "图书馆", "túshūguǎn", "Library", Color(0xFFFD79A8), "library", "<図書館|としょかん>"),
+        SpriteDef("toilet", "洗手间", "xǐshǒujiān", "Toilet", Color(0xFF00B894), "toilet", "トイレ"),
+        SpriteDef("school", "学校", "xuéxiào", "School", Color(0xFFFDCB6E), "school", "<学校|がっこう>"),
     )
     val DISASTER_SPRITES = listOf(
-        SpriteDef("台风", "táifēng", "Typhoon", Color(0xFF2980B9), "typhoon"),
-        SpriteDef("龙卷风", "lóngjuǎnfēng", "Tornado", Color(0xFF7F8C8D), "tornado"),
-        SpriteDef("强盗", "qiángdào", "Robber", Color(0xFF8E44AD), "robber"),
-        SpriteDef("黑帮", "hēibāng", "Gangster", Color(0xFF2C3E50), "gangster"),
-        SpriteDef("车祸", "chēhuò", "Car Crash", Color(0xFFE67E22), "car_crash"),
-        SpriteDef("火山", "huǒshān", "Volcano", Color(0xFFC0392B), "volcano"),
-        SpriteDef("地震", "dìzhèn", "Earthquake", Color(0xFF7F8C8D), "earthquake"),
-        SpriteDef("贼窝", "zéiwō", "Robber's Den", Color(0xFF8E44AD), "robbers_den"),
-        SpriteDef("工地塌方", "gōngdì tāfāng", "Site Collapse", Color(0xFFF39C12), "site_collapse"),
+        SpriteDef("typhoon", "台风", "táifēng", "Typhoon", Color(0xFF2980B9), "typhoon", "<台風|たいふう>"),
+        SpriteDef("tornado", "龙卷风", "lóngjuǎnfēng", "Tornado", Color(0xFF7F8C8D), "tornado", "<竜巻|たつまき>"),
+        SpriteDef("robber", "强盗", "qiángdào", "Robber", Color(0xFF8E44AD), "robber", "<強盗|ごうとう>"),
+        SpriteDef("gangster", "黑帮", "hēibāng", "Gangster", Color(0xFF2C3E50), "gangster", "ギャング"),
+        SpriteDef("carcrash", "车祸", "chēhuò", "Car Crash", Color(0xFFE67E22), "car_crash", "<交通事故|こうつうじこ>"),
+        SpriteDef("volcano", "火山", "huǒshān", "Volcano", Color(0xFFC0392B), "volcano", "<火山|かざん>"),
+        SpriteDef("quake", "地震", "dìzhèn", "Earthquake", Color(0xFF7F8C8D), "earthquake", "<地震|じしん>"),
+        SpriteDef("den", "贼窝", "zéiwō", "Robber's Den", Color(0xFF8E44AD), "robbers_den", "<強盗|ごうとう>のアジト"),
+        SpriteDef("site", "工地塌方", "gōngdì tāfāng", "Site Collapse", Color(0xFFF39C12), "site_collapse", "<工事現場|こうじげんば>の<崩落|ほうらく>"),
     )
+    val EXHAUSTED = SpriteDef("exhaust", "体力耗尽", "tǐlì hàojìn", "Exhausted",
+        Color(0xFF888888), "", "<体力|たいりょく><切|ぎ>れ")
+
+    val ENT: Map<String, SpriteDef> =
+        (LANDMARKS + DESTINATIONS + DISASTER_SPRITES + listOf(EXHAUSTED)).associateBy { it.id }
+
+    val LM_IDS = LANDMARKS.map { it.id }
+    val DEST_IDS = DESTINATIONS.map { it.id }
+
     val DISASTER_BEHAVIOR = mapOf(
-        "台风" to (true to 3),
-        "龙卷风" to (true to 2),
-        "强盗" to (true to 4),
-        "黑帮" to (true to 4),
-        "车祸" to (true to 1),
-        "火山" to (false to 0),
-        "地震" to (false to 0),
-        "贼窝" to (false to 0),
-        "工地塌方" to (false to 0),
+        "typhoon" to (true to 3),
+        "tornado" to (true to 2),
+        "robber" to (true to 4),
+        "gangster" to (true to 4),
+        "carcrash" to (true to 1),
+        "volcano" to (false to 0),
+        "quake" to (false to 0),
+        "den" to (false to 0),
+        "site" to (false to 0),
     )
     val DISASTER_QUOTA = mapOf(
-        "台风" to 1, "龙卷风" to 1,
-        "强盗" to 2, "黑帮" to 2, "车祸" to 2,
-        "火山" to 1, "地震" to 1, "贼窝" to 1,
+        "typhoon" to 1, "tornado" to 1,
+        "robber" to 2, "gangster" to 2, "carcrash" to 2,
+        "volcano" to 1, "quake" to 1, "den" to 1,
     )
-    val LM_PY = LANDMARKS.associate { it.cn to it.py }
-    val DEST_PY = DESTINATIONS.associate { it.cn to it.py }
-    val DIS_PY = DISASTER_SPRITES.associate { it.cn to it.py }
+
+    val LIVING = setOf("robber", "gangster")
+
+    val CARD_PY = mapOf(
+        "北" to "běi", "南" to "nán", "东" to "dōng", "西" to "xī",
+        "东北" to "dōngběi", "西北" to "xīběi",
+        "东南" to "dōngnán", "西南" to "xīnán", "" to "",
+    )
+    val CARD_JA = mapOf(
+        "北" to "<北|きた>", "南" to "<南|みなみ>",
+        "东" to "<東|ひがし>", "西" to "<西|にし>",
+        "东北" to "<北東|ほくとう>", "西北" to "<北西|ほくせい>",
+        "东南" to "<南東|なんとう>", "西南" to "<南西|なんせい>",
+        "" to "",
+    )
+
+    val DIST_TIERS: List<Pair<Int?, List<Triple<String, String, String>>>> = listOf(
+        2 to listOf(
+            Triple("就在旁边", "jiù zài pángbiān", "すぐそば"),
+            Triple("隔壁就是", "gébi jiù shì", "すぐ<隣|となり>"),
+            Triple("正对着", "zhèng duìzhe", "<目|め>の<前|まえ>"),
+        ),
+        6 to listOf(
+            Triple("很近", "hěn jìn", "<近|ちか>い"),
+            Triple("不太远", "bù tài yuǎn", "そんなに<遠|とお>くない"),
+            Triple("一会儿就到", "yīhuìr jiù dào", "すぐ<着|つ>く"),
+        ),
+        12 to listOf(
+            Triple("走几分钟", "zǒu jǐ fēnzhōng", "<歩|ある>いて<数分|すうふん>"),
+            Triple("有一小段路", "yǒu yī xiǎo duàn lù", "<少|すこ>し<歩|ある>く"),
+            Triple("不算太远", "bù suàn tài yuǎn", "<遠|とお>すぎない"),
+        ),
+        20 to listOf(
+            Triple("走一段路", "zǒu yī duàn lù", "しばらく<歩|ある>く"),
+            Triple("有点距离", "yǒudiǎn jùlí", "ちょっと<距離|きょり>がある"),
+            Triple("得走一会儿", "děi zǒu yīhuìr", "<歩|ある>いてしばらくかかる"),
+        ),
+        null to listOf(
+            Triple("有点远", "yǒudiǎn yuǎn", "<遠|とお>い"),
+            Triple("挺远的", "tǐng yuǎn de", "かなり<遠|とお>い"),
+            Triple("要走一阵子", "yào zǒu yīzhènzi", "<長|なが>い<道|みち>のり"),
+        ),
+    )
 }
 
 internal fun chebyshev(a: Pos, b: Pos) = max(abs(a.x - b.x), abs(a.y - b.y))
@@ -128,50 +188,61 @@ private fun cardinalCn(dx: Int, dy: Int): String {
     return sb.toString()
 }
 
-private val CARD_PY = mapOf(
-    "北" to "běi", "南" to "nán", "东" to "dōng", "西" to "xī",
-    "东北" to "dōngběi", "西北" to "xīběi",
-    "东南" to "dōngnán", "西南" to "xīnán", "" to "",
-)
-
-private val DIST_PY = mapOf(
-    "就在旁边" to "jiù zài pángbiān", "隔壁就是" to "gébi jiù shì",
-    "正对着" to "zhèng duìzhe", "很近" to "hěn jìn",
-    "不太远" to "bù tài yuǎn", "一会儿就到" to "yīhuìr jiù dào",
-    "走几分钟" to "zǒu jǐ fēnzhōng", "有一小段路" to "yǒu yī xiǎo duàn lù",
-    "不算太远" to "bù suàn tài yuǎn", "走一段路" to "zǒu yī duàn lù",
-    "有点距离" to "yǒudiǎn jùlí", "得走一会儿" to "děi zǒu yīhuìr",
-    "有点远" to "yǒudiǎn yuǎn", "挺远的" to "tǐng yuǎn de",
-    "要走一阵子" to "yào zǒu yīzhènzi",
-)
-
-private fun pickDistPhrase(dist: Int): String = when {
-    dist <= 2  -> listOf("就在旁边", "隔壁就是", "正对着").random()
-    dist <= 6  -> listOf("很近", "不太远", "一会儿就到").random()
-    dist <= 12 -> listOf("走几分钟", "有一小段路", "不算太远").random()
-    dist <= 20 -> listOf("走一段路", "有点距离", "得走一会儿").random()
-    else       -> listOf("有点远", "挺远的", "要走一阵子").random()
+private fun pickDist(dist: Int): Triple<String, String, String> {
+    for ((limit, options) in GameData.DIST_TIERS) {
+        if (limit == null || dist <= limit) return options.random()
+    }
+    return GameData.DIST_TIERS.last().second.random()
 }
 
-private fun makeLocalHint(dest: Pos, lmPos: Pos, lmName: String): Pair<String, String> {
+// ---------- ruby markup parsing ----------
+private val RUBY_RE = Regex("<([^<>|]+)\\|([^<>]+)>")
+
+internal fun parseRuby(markup: String): List<Pair<String, String?>> {
+    val out = mutableListOf<Pair<String, String?>>()
+    var pos = 0
+    for (m in RUBY_RE.findAll(markup)) {
+        if (m.range.first > pos) out.add(markup.substring(pos, m.range.first) to null)
+        out.add(m.groupValues[1] to m.groupValues[2])
+        pos = m.range.last + 1
+    }
+    if (pos < markup.length) out.add(markup.substring(pos) to null)
+    return out
+}
+
+internal fun rubyParen(markup: String): String =
+    RUBY_RE.replace(markup) { "${it.groupValues[1]}(${it.groupValues[2]})" }
+
+// ---------- hint generators ----------
+private fun makeLocalHint(dest: Pos, lmPos: Pos, lmId: String): Triple<String, String, String> {
     val dx = dest.x - lmPos.x
     val dy = dest.y - lmPos.y
-    val cardinal = cardinalCn(dx, dy)
-    val dist = max(abs(dx), abs(dy))
-    val distPhrase = pickDistPhrase(dist)
-    val dp = DIST_PY[distPhrase] ?: ""
-    val cp = CARD_PY[cardinal] ?: ""
-    val lp = GameData.LM_PY[lmName] ?: ""
+    val card = cardinalCn(dx, dy)
+    val (dCn, dPy, dJa) = pickDist(max(abs(dx), abs(dy)))
+    val cP = GameData.CARD_PY[card] ?: ""
+    val cJ = GameData.CARD_JA[card] ?: ""
+    val lm = GameData.ENT[lmId] ?: return Triple("", "", "")
 
-    val templates: List<Pair<String, String>> = if (cardinal.isEmpty()) listOf(
-        "${lmName}那儿，${distPhrase}。" to "${lp} nàr, ${dp}.",
-        "就在${lmName}那里，${distPhrase}。" to "jiù zài ${lp} nàlǐ, ${dp}.",
+    val templates: List<Triple<String, String, String>> = if (card.isEmpty()) listOf(
+        Triple("${lm.cn}那儿，${dCn}。", "${lm.py} nàr, ${dPy}.",
+            "${lm.ja}のところだよ、${dJa}。"),
+        Triple("就在${lm.cn}那里，${dCn}。", "jiù zài ${lm.py} nàlǐ, ${dPy}.",
+            "ちょうど${lm.ja}のあたり、${dJa}。"),
     ) else listOf(
-        "哦，${lmName}${cardinal}边，${distPhrase}。" to "ó, ${lp} ${cp}biān, ${dp}.",
-        "${lmName}那边，往${cardinal}走，${distPhrase}。" to "${lp} nàbiān, wǎng ${cp} zǒu, ${dp}.",
-        "从${lmName}往${cardinal}，${distPhrase}就到了。" to "cóng ${lp} wǎng ${cp}, ${dp} jiù dào le.",
-        "你到${lmName}再往${cardinal}走，${distPhrase}。" to "nǐ dào ${lp} zài wǎng ${cp} zǒu, ${dp}.",
-        "${lmName}${cardinal}方向，${distPhrase}。" to "${lp} ${cp} fāngxiàng, ${dp}.",
+        Triple("哦，${lm.cn}${card}边，${dCn}。", "ó, ${lm.py} ${cP}biān, ${dPy}.",
+            "ああ、${lm.ja}の${cJ}の<方|ほう>だよ、${dJa}。"),
+        Triple("${lm.cn}那边，往${card}走，${dCn}。",
+            "${lm.py} nàbiān, wǎng ${cP} zǒu, ${dPy}.",
+            "${lm.ja}から${cJ}へ、${dJa}。"),
+        Triple("从${lm.cn}往${card}，${dCn}就到了。",
+            "cóng ${lm.py} wǎng ${cP}, ${dPy} jiù dào le.",
+            "${lm.ja}を<目指|めざ>して、そこから${cJ}へ。${dJa}。"),
+        Triple("你到${lm.cn}再往${card}走，${dCn}。",
+            "nǐ dào ${lm.py} zài wǎng ${cP} zǒu, ${dPy}.",
+            "${lm.ja}から${cJ}へ<向|む>かうと、${dJa}。"),
+        Triple("${lm.cn}${card}方向，${dCn}。",
+            "${lm.py} ${cP} fāngxiàng, ${dPy}.",
+            "${lm.ja}の${cJ}<方向|ほうこう>、${dJa}。"),
     )
     return templates.random()
 }
@@ -179,27 +250,29 @@ private fun makeLocalHint(dest: Pos, lmPos: Pos, lmName: String): Pair<String, S
 private fun makeDangerWarning(
     disaster: DisasterState,
     landmarks: Map<String, Pos>,
-): Pair<String, String> {
+): Triple<String, String, String> {
     val nearest = landmarks.minByOrNull { chebyshev(it.value, disaster.pos) }
-        ?: return "" to ""
-    val lmName = nearest.key
+        ?: return Triple("", "", "")
+    val lmId = nearest.key
     val lmPos = nearest.value
     val dx = disaster.pos.x - lmPos.x
     val dy = disaster.pos.y - lmPos.y
-    val cardinal = cardinalCn(dx, dy)
-    val dist = max(abs(dx), abs(dy))
-    val distPhrase = pickDistPhrase(dist)
-    val dp = DIST_PY[distPhrase] ?: ""
-    val cp = CARD_PY[cardinal] ?: ""
-    val dpy = GameData.DIS_PY[disaster.type] ?: ""
-    val lpy = GameData.LM_PY[lmName] ?: ""
+    val card = cardinalCn(dx, dy)
+    val (dCn, dPy, dJa) = pickDist(max(abs(dx), abs(dy)))
+    val cP = GameData.CARD_PY[card] ?: ""
+    val cJ = GameData.CARD_JA[card] ?: ""
+    val lm = GameData.ENT[lmId] ?: return Triple("", "", "")
+    val dis = GameData.ENT[disaster.type] ?: return Triple("", "", "")
+    val verb = if (disaster.type in GameData.LIVING) "いる" else "ある"
 
-    return if (cardinal.isNotEmpty()) {
-        "${disaster.type}在${lmName}${cardinal}边，${distPhrase}。" to
-                "${dpy} zài ${lpy} ${cp}biān, ${dp}."
+    return if (card.isNotEmpty()) {
+        Triple("${dis.cn}在${lm.cn}${card}边，${dCn}。",
+            "${dis.py} zài ${lm.py} ${cP}biān, ${dPy}.",
+            "${dis.ja}は${lm.ja}の${cJ}に${verb}よ、${dJa}。")
     } else {
-        "${disaster.type}在${lmName}那儿，${distPhrase}。" to
-                "${dpy} zài ${lpy} nàr, ${dp}."
+        Triple("${dis.cn}在${lm.cn}那儿，${dCn}。",
+            "${dis.py} zài ${lm.py} nàr, ${dPy}.",
+            "${dis.ja}は${lm.ja}のあたりに${verb}よ、${dJa}。")
     }
 }
 
@@ -251,12 +324,12 @@ private fun generateWorld(difficulty: String): World {
             obsCells = obsShuffled.toMutableSet().apply { remove(crumblePos) }
 
             val disList = mutableListOf<DisasterState>()
-            disList += DisasterState("工地塌方", crumblePos, false, 0)
+            disList += DisasterState("site", crumblePos, false, 0)
             val disPositions = mutableListOf(crumblePos)
 
             var ok = true
-            outer@ for ((cn, quota) in GameData.DISASTER_QUOTA) {
-                val (moving, speed) = GameData.DISASTER_BEHAVIOR[cn] ?: (false to 0)
+            outer@ for ((dId, quota) in GameData.DISASTER_QUOTA) {
+                val (moving, speed) = GameData.DISASTER_BEHAVIOR[dId] ?: (false to 0)
                 for (i in 0 until quota) {
                     val disPool = allCells.filter { c ->
                         c != playerPos &&
@@ -269,7 +342,7 @@ private fun generateWorld(difficulty: String): World {
                     }
                     if (disPool.isEmpty()) { ok = false; break@outer }
                     val chosen = disPool.random()
-                    disList += DisasterState(cn, chosen, moving, speed)
+                    disList += DisasterState(dId, chosen, moving, speed)
                     disPositions += chosen
                 }
             }
@@ -280,8 +353,8 @@ private fun generateWorld(difficulty: String): World {
 
         return World(
             player = playerPos,
-            landmarks = GameData.LANDMARKS.mapIndexed { i, d -> d.cn to lmCells[i] }.toMap(),
-            destinations = GameData.DESTINATIONS.mapIndexed { i, d -> d.cn to destCells[i] }.toMap(),
+            landmarks = GameData.LANDMARKS.mapIndexed { i, d -> d.id to lmCells[i] }.toMap(),
+            destinations = GameData.DESTINATIONS.mapIndexed { i, d -> d.id to destCells[i] }.toMap(),
             obstacles = obsCells,
             disasters = disasters,
         )
@@ -290,6 +363,7 @@ private fun generateWorld(difficulty: String): World {
 }
 
 class GameState {
+    var lang by mutableStateOf("zh"); private set
     var difficulty by mutableStateOf("easy"); private set
 
     var player by mutableStateOf(Pos(0, 0)); private set
@@ -319,14 +393,19 @@ class GameState {
 
     init { newGame() }
 
+    fun switchLanguage(newLang: String) {
+        if (newLang == lang) return
+        lang = newLang
+    }
+
     fun changeDifficulty(mode: String) {
         if (mode == difficulty) return
         difficulty = mode
         newGame()
     }
 
-    private fun log(text: String, kind: LogKind, pinyin: String? = null) {
-        logEntries = (logEntries + LogEntry(text, pinyin, kind)).takeLast(60)
+    private fun log(zh: String, kind: LogKind, py: String? = null, ja: String? = null) {
+        logEntries = (logEntries + LogEntry(zh, py, ja, kind)).takeLast(60)
     }
 
     fun newGame() {
@@ -337,7 +416,7 @@ class GameState {
         obstacles = w.obstacles
         disasters = w.disasters
 
-        missionOrder = GameData.DESTINATIONS.map { it.cn }.shuffled()
+        missionOrder = GameData.DEST_IDS.shuffled()
         missionIdx = 0
         currentTarget = missionOrder[0]
         visited = emptySet()
@@ -354,34 +433,48 @@ class GameState {
         logEntries = emptyList()
 
         if (difficulty == "hard") {
-            log("困难模式:有灾害!灾害有 3×3 危险区,进入即死。其中一个工地已经塌方。",
+            log(
+                "困难模式:有灾害!灾害有 3×3 危险区,进入即死。其中一个工地已经塌方。",
                 LogKind.DANGER,
                 "kùnnán móshì: yǒu zāihài! zāihài yǒu 3×3 wēixiǎn qū, " +
-                        "jìnrù jí sǐ. qízhōng yī gè gōngdì yǐjīng tāfāng.")
+                        "jìnrù jí sǐ. qízhōng yī gè gōngdì yǐjīng tāfāng.",
+                "<難|むずか>しいモード：<災害|さいがい>があります！" +
+                        "<災害|さいがい>の<周|まわ>りの3×3は<危険|きけん>エリア、" +
+                        "<入|はい>ると<即死|そくし>します。" +
+                        "<工事現場|こうじげんば>の1つはすでに<崩落|ほうらく>しています。"
+            )
         } else {
-            log("简单模式:没有灾害,只需找到目的地。", LogKind.SYS,
-                "jiǎndān móshì: méiyǒu zāihài, zhǐ xū zhǎodào mùdìdì.")
+            log(
+                "简单模式:没有灾害,只需找到目的地。",
+                LogKind.SYS,
+                "jiǎndān móshì: méiyǒu zāihài, zhǐ xū zhǎodào mùdìdì.",
+                "<簡単|かんたん>モード：<災害|さいがい>はありません。" +
+                        "<目的地|もくてきち>を<見|み>つけるだけです。"
+            )
         }
 
+        val n = missionOrder.size
         log(
-            "你迷路了。体力：${STAMINA_MAX} 步。共 ${missionOrder.size} 个任务。",
+            "你迷路了。体力：${STAMINA_MAX} 步。共 ${n} 个任务。",
             LogKind.SYS,
-            "nǐ mílù le. tǐlì: ${STAMINA_MAX} bù. gòng ${missionOrder.size} gè rènwu."
+            "nǐ mílù le. tǐlì: ${STAMINA_MAX} bù. gòng ${n} gè rènwu.",
+            "<道|みち>に<迷|まよ>いました。<体力|たいりょく>は${STAMINA_MAX}。" +
+                    "ミッションは<全部|ぜんぶ>で${n}つ。"
         )
         log("按「问路」向当地人打听，再走过去。", LogKind.SYS,
-            "àn \"wènlù\" xiàng dāngdìrén dǎtīng, zài zǒu guòqù.")
+            "àn \"wènlù\" xiàng dāngdìrén dǎtīng, zài zǒu guòqù.",
+            "「<道|みち>を<聞|き>く」で<地元|じもと>の<人|ひと>に" +
+                    "<尋|たず>ねて、そこへ<歩|ある>こう。")
         log(
             "餐厅 +${REST_RECOVER} (${REST_COOLDOWN}步冷却)，酒店 +${HOTEL_RECOVER} (${HOTEL_COOLDOWN}步冷却)，医院复活 (${REVIVE_COOLDOWN}步冷却)。完成任务 +${MISSION_REWARD}。",
             LogKind.SYS,
             "cāntīng +${REST_RECOVER} (${REST_COOLDOWN} bù lěngquè), " +
                     "jiǔdiàn +${HOTEL_RECOVER} (${HOTEL_COOLDOWN} bù lěngquè), " +
                     "yīyuàn fùhuó (${REVIVE_COOLDOWN} bù lěngquè). " +
-                    "wánchéng rènwu +${MISSION_REWARD}."
-        )
-        log(
-            "目的地现身 ${DEST_MEMORY} 回合，访问过永久可见。",
-            LogKind.SYS,
-            "mùdìdì xiànshēn ${DEST_MEMORY} huíhé, fǎngwèn guò yǒngjiǔ kějiàn."
+                    "wánchéng rènwu +${MISSION_REWARD}.",
+            "レストラン +${REST_RECOVER}/${REST_COOLDOWN}cd、" +
+                    "ホテル +${HOTEL_RECOVER}/${HOTEL_COOLDOWN}cd、" +
+                    "<病院|びょういん>で<復活|ふっかつ>/${REVIVE_COOLDOWN}cd。"
         )
 
         updateFov()
@@ -400,16 +493,18 @@ class GameState {
         seenObstacles = newSeen
 
         val newUntil = destVisibleUntil.toMutableMap()
-        for ((cn, pos) in destinations) {
+        for ((destId, pos) in destinations) {
             if (chebyshev(pos, player) > FOV_R) continue
-            val wasVisible = turn <= (newUntil[cn] ?: -1)
-            newUntil[cn] = turn + DEST_MEMORY
-            if (!wasVisible && cn != currentTarget && cn !in visited) {
+            val wasVisible = turn <= (newUntil[destId] ?: -1)
+            newUntil[destId] = turn + DEST_MEMORY
+            if (!wasVisible && destId != currentTarget && destId !in visited) {
+                val e = GameData.ENT[destId] ?: continue
                 log(
-                    "看到【${cn}】(不是当前目标，${DEST_MEMORY}回合内会消失)",
+                    "看到【${e.cn}】(不是当前目标，${DEST_MEMORY}回合内会消失)",
                     LogKind.SYS,
-                    "kàndào ${GameData.DEST_PY[cn]} " +
-                            "(bù shì dāngqián mùbiāo, ${DEST_MEMORY} huíhé nèi huì xiāoshī)"
+                    "kàndào ${e.py} (bù shì dāngqián mùbiāo, ${DEST_MEMORY} huíhé nèi huì xiāoshī)",
+                    "【${e.ja}】を<見|み>つけた（<今|いま>の<目標|もくひょう>" +
+                            "ではないので、${DEST_MEMORY}ターン<以内|いない>に<消|き>えます）"
                 )
             }
         }
@@ -419,17 +514,19 @@ class GameState {
     private fun checkDisasterFov() {
         disasters = disasters.map { d ->
             if (!d.seen && chebyshev(d.pos, player) <= DISASTER_FOV_R) {
-                log("发现【${d.type}】!", LogKind.DANGER,
-                    "fāxiàn ${GameData.DIS_PY[d.type]}!")
+                val e = GameData.ENT[d.type]
+                if (e != null) {
+                    log("发现【${e.cn}】!", LogKind.DANGER,
+                        "fāxiàn ${e.py}!",
+                        "【${e.ja}】を<発見|はっけん>！")
+                }
                 d.copy(seen = true)
             } else d
         }
     }
 
     private fun disasterKiller(): String? {
-        for (d in disasters) {
-            if (chebyshev(player, d.pos) <= 1) return d.type
-        }
+        for (d in disasters) if (chebyshev(player, d.pos) <= 1) return d.type
         return null
     }
 
@@ -460,9 +557,9 @@ class GameState {
         return null
     }
 
-    fun isDestVisible(name: String): Boolean {
-        if (name in visited) return true
-        return turn <= (destVisibleUntil[name] ?: -1)
+    fun isDestVisible(id: String): Boolean {
+        if (id in visited) return true
+        return turn <= (destVisibleUntil[id] ?: -1)
     }
 
     fun move(dir: Dir) {
@@ -472,7 +569,8 @@ class GameState {
         if (nx !in 0 until GRID || ny !in 0 until GRID) return
         if (Pos(nx, ny) in obstacles) {
             log("前面是施工工地，过不去。", LogKind.SYS,
-                "qiánmiàn shì shīgōng gōngdì, guò bù qù.")
+                "qiánmiàn shì shīgōng gōngdì, guò bù qù.",
+                "<前|まえ>は<工事現場|こうじげんば>です。<通|とお>れません。")
             return
         }
         player = Pos(nx, ny)
@@ -502,13 +600,13 @@ class GameState {
             return
         }
         if (stamina <= 0) {
-            if (!tryRevive("体力耗尽")) endGame()
+            if (!tryRevive("exhaust")) endGame()
         }
     }
 
-    private fun tryRevive(killer: String = "体力耗尽"): Boolean {
+    private fun tryRevive(killer: String = "exhaust"): Boolean {
         if (turn < reviveCooldownUntil) return false
-        val h = landmarks["医院"] ?: return false
+        val h = landmarks["hospital"] ?: return false
         if (chebyshev(player, h) > REVIVE_RADIUS) return false
 
         player = h
@@ -516,37 +614,47 @@ class GameState {
         reviveCooldownUntil = turn + REVIVE_COOLDOWN
         updateFov()
         if (difficulty == "hard") checkDisasterFov()
+
+        val k = GameData.ENT[killer]
         log(
-            "医院就在附近，医生及时赶到！你被送回医院，体力恢复一半。(${REVIVE_COOLDOWN} 步冷却) [死因: ${killer}]",
+            "医院就在附近，医生及时赶到！你被送回医院，体力恢复一半。(${REVIVE_COOLDOWN} 步冷却) [死因: ${k?.cn ?: killer}]",
             LogKind.REVIVE,
             "yīyuàn jiù zài fùjìn, yīshēng jíshí gǎndào! nǐ bèi sònghuí yīyuàn, " +
-                    "tǐlì huīfù yībàn. (${REVIVE_COOLDOWN} bù lěngquè)"
+                    "tǐlì huīfù yībàn. (${REVIVE_COOLDOWN} bù lěngquè)",
+            "<病院|びょういん>が<近|ちか>くにあり、<医者|いしゃ>がすぐ" +
+                    "<駆|か>けつけた！<病院|びょういん>に<運|はこ>ばれ、" +
+                    "<体力|たいりょく>が<半分|はんぶん><回復|かいふく>した。" +
+                    "(${REVIVE_COOLDOWN} cd) [<死因|しいん>：${k?.ja ?: ""}]"
         )
         return true
     }
 
     private fun checkRecovery() {
-        for ((cn, pos) in landmarks) {
+        for ((lmId, pos) in landmarks) {
             if (pos != player) continue
-            when (cn) {
-                "餐厅" -> if (turn >= restCooldownUntil && stamina < STAMINA_MAX) {
+            when (lmId) {
+                "restaurant" -> if (turn >= restCooldownUntil && stamina < STAMINA_MAX) {
                     val add = min(REST_RECOVER, STAMINA_MAX - stamina)
                     stamina += add
                     restCooldownUntil = turn + REST_COOLDOWN
                     log(
                         "在餐厅吃了点东西，体力 +${add}。(${REST_COOLDOWN} 步冷却)",
                         LogKind.WIN,
-                        "zài cāntīng chī le diǎn dōngxi, tǐlì +${add}. (${REST_COOLDOWN} bù lěngquè)"
+                        "zài cāntīng chī le diǎn dōngxi, tǐlì +${add}. (${REST_COOLDOWN} bù lěngquè)",
+                        "レストランで<少|すこ>し<食|た>べた。" +
+                                "<体力|たいりょく> +${add}。(${REST_COOLDOWN} cd)"
                     )
                 }
-                "酒店" -> if (turn >= hotelCooldownUntil && stamina < STAMINA_MAX) {
+                "hotel" -> if (turn >= hotelCooldownUntil && stamina < STAMINA_MAX) {
                     val add = min(HOTEL_RECOVER, STAMINA_MAX - stamina)
                     stamina += add
                     hotelCooldownUntil = turn + HOTEL_COOLDOWN
                     log(
                         "在酒店休息了一会儿，体力 +${add}。(${HOTEL_COOLDOWN} 步冷却)",
                         LogKind.WIN,
-                        "zài jiǔdiàn xiūxi le yīhuìr, tǐlì +${add}. (${HOTEL_COOLDOWN} bù lěngquè)"
+                        "zài jiǔdiàn xiūxi le yīhuìr, tǐlì +${add}. (${HOTEL_COOLDOWN} bù lěngquè)",
+                        "ホテルで<少|すこ>し<休|やす>んだ。" +
+                                "<体力|たいりょく> +${add}。(${HOTEL_COOLDOWN} cd)"
                     )
                 }
             }
@@ -554,13 +662,14 @@ class GameState {
     }
 
     private fun completeMission() {
-        val name = currentTarget
-        val py = GameData.DEST_PY[name] ?: ""
-        visited = visited + name
+        val id = currentTarget
+        val e = GameData.ENT[id] ?: return
+        visited = visited + id
         log(
-            "✓ 找到了【${name}】！(任务 ${missionIdx + 1}/${missionOrder.size} 完成)",
+            "✓ 找到了【${e.cn}】！(任务 ${missionIdx + 1}/${missionOrder.size} 完成)",
             LogKind.WIN,
-            "zhǎodào le ${py}! (rènwu ${missionIdx + 1}/${missionOrder.size} wánchéng)"
+            "zhǎodào le ${e.py}! (rènwu ${missionIdx + 1}/${missionOrder.size} wánchéng)",
+            "【${e.ja}】を<発見|はっけん>！(ミッション ${missionIdx + 1}/${missionOrder.size} <完了|かんりょう>)"
         )
 
         if (missionIdx >= missionOrder.size - 1) {
@@ -578,21 +687,27 @@ class GameState {
             log(
                 "休息了一下，体力 +${gained} (当前 ${stamina}/${STAMINA_MAX})。",
                 LogKind.WIN,
-                "xiūxi le yīxià, tǐlì +${gained} (dāngqián ${stamina}/${STAMINA_MAX})."
+                "xiūxi le yīxià, tǐlì +${gained} (dāngqián ${stamina}/${STAMINA_MAX}).",
+                "<少|すこ>し<休|やす>んだ。<体力|たいりょく> +${gained} " +
+                        "(<現在|げんざい> ${stamina}/${STAMINA_MAX})。"
             )
         } else {
             log(
                 "体力已满，这次没有额外恢复。(${stamina}/${STAMINA_MAX})",
                 LogKind.SYS,
-                "tǐlì yǐ mǎn, zhè cì méiyǒu èwài huīfù. (${stamina}/${STAMINA_MAX})"
+                "tǐlì yǐ mǎn, zhè cì méiyǒu èwài huīfù. (${stamina}/${STAMINA_MAX})",
+                "<体力|たいりょく>は<満|まん>タン。もう<回復|かいふく>しません。" +
+                        "(${stamina}/${STAMINA_MAX})"
             )
         }
 
-        val newPy = GameData.DEST_PY[currentTarget] ?: ""
+        val newE = GameData.ENT[currentTarget] ?: return
         log(
-            "新目标：${currentTarget} (任务 ${missionIdx + 1}/${missionOrder.size})",
+            "新目标：${newE.cn} (任务 ${missionIdx + 1}/${missionOrder.size})",
             LogKind.SYS,
-            "xīn mùbiāo: ${newPy} (rènwu ${missionIdx + 1}/${missionOrder.size})"
+            "xīn mùbiāo: ${newE.py} (rènwu ${missionIdx + 1}/${missionOrder.size})",
+            "<新|あたら>しい<目標|もくひょう>：${newE.ja} " +
+                    "(ミッション ${missionIdx + 1}/${missionOrder.size})"
         )
     }
 
@@ -602,50 +717,63 @@ class GameState {
         log(
             "🎉 太棒了！你完成了全部 ${missionOrder.size} 个任务！",
             LogKind.WIN,
-            "tài bàng le! nǐ wánchéng le quánbù ${missionOrder.size} gè rènwu!"
+            "tài bàng le! nǐ wánchéng le quánbù ${missionOrder.size} gè rènwu!",
+            "🎉 おめでとう！ミッションを<全部|ぜんぶ>クリアした！"
         )
         log("游戏胜利！按「重新开始」再来一局。", LogKind.WIN,
-            "yóuxì shènglì! àn \"chóngxīn kāishǐ\" zàilái yī jú.")
+            "yóuxì shènglì! àn \"chóngxīn kāishǐ\" zàilái yī jú.",
+            "ゲーム<勝利|しょうり>！「<最初|さいしょ>から」でまた<遊|あそ>べます。")
     }
 
     private fun endGame() {
         gameOver = true
         won = false
         log("体力用完了。游戏结束。", LogKind.ERR,
-            "tǐlì yòng wán le. yóuxì jiéshù.")
+            "tǐlì yòng wán le. yóuxì jiéshù.",
+            "<体力|たいりょく>が<尽|つ>きました。ゲームオーバー。")
         log(
             "你完成了 ${visited.size}/${missionOrder.size} 个任务。",
             LogKind.SYS,
-            "nǐ wánchéng le ${visited.size}/${missionOrder.size} gè rènwu."
+            "nǐ wánchéng le ${visited.size}/${missionOrder.size} gè rènwu.",
+            "ミッション ${visited.size}/${missionOrder.size} をクリアした。"
         )
     }
 
     private fun endGameKilled(killer: String) {
         gameOver = true
         won = false
-        log("你被【${killer}】击中了！游戏结束。", LogKind.DANGER,
-            "nǐ bèi ${GameData.DIS_PY[killer] ?: killer} jīzhòng le! yóuxì jiéshù.")
+        val e = GameData.ENT[killer]
+        log(
+            "你被【${e?.cn ?: killer}】击中了！游戏结束。",
+            LogKind.DANGER,
+            "nǐ bèi ${e?.py ?: killer} jīzhòng le! yóuxì jiéshù.",
+            "【${e?.ja ?: killer}】に<倒|たお>された！ゲームオーバー。"
+        )
         log(
             "你完成了 ${visited.size}/${missionOrder.size} 个任务。",
             LogKind.SYS,
-            "nǐ wánchéng le ${visited.size}/${missionOrder.size} gè rènwu."
+            "nǐ wánchéng le ${visited.size}/${missionOrder.size} gè rènwu.",
+            "ミッション ${visited.size}/${missionOrder.size} をクリアした。"
         )
     }
 
     fun ask() {
         if (gameOver) return
-        val target = currentTarget
-        val destPy = GameData.DEST_PY[target] ?: ""
+        val id = currentTarget
+        val e = GameData.ENT[id] ?: return
         log(
-            "你：请问，${target}在哪里？",
+            "你：请问，${e.cn}在哪里？",
             LogKind.ME,
-            "nǐ: qǐngwèn, ${destPy} zài nǎlǐ?"
+            "nǐ: qǐngwèn, ${e.py} zài nǎlǐ?",
+            "「すみません、${e.ja}はどこですか？」"
         )
 
-        val destPos = destinations[target] ?: return
+        val destPos = destinations[id] ?: return
         val nearest = landmarks.minByOrNull { chebyshev(it.value, destPos) } ?: return
-        val (cn, py) = makeLocalHint(destPos, nearest.value, nearest.key)
-        log("当地人：「${cn}」", LogKind.LOCAL, "dāngdìrén: \"${py}\"")
+        val hint = makeLocalHint(destPos, nearest.value, nearest.key)
+        log("当地人：「${hint.first}」", LogKind.LOCAL,
+            "dāngdìrén: \"${hint.second}\"",
+            "「${hint.third}」")
 
         if (difficulty == "hard") {
             val nearby = disasters
@@ -653,16 +781,19 @@ class GameState {
                 .sortedBy { chebyshev(it.pos, player) }
                 .take(3)
             if (nearby.isNotEmpty()) {
-                val parts = mutableListOf<String>()
+                val partsCn = mutableListOf<String>()
                 val partsPy = mutableListOf<String>()
+                val partsJa = mutableListOf<String>()
                 for (d in nearby) {
-                    val (wcn, wpy) = makeDangerWarning(d, landmarks)
-                    parts += wcn
-                    partsPy += wpy
+                    val w = makeDangerWarning(d, landmarks)
+                    partsCn += w.first
+                    partsPy += w.second
+                    partsJa += w.third
                 }
-                log("当地人:小心! " + parts.joinToString(" "),
+                log("当地人:小心! " + partsCn.joinToString(" "),
                     LogKind.DANGER,
-                    "dāngdìrén: xiǎoxīn! " + partsPy.joinToString(" "))
+                    "dāngdìrén: xiǎoxīn! " + partsPy.joinToString(" "),
+                    "<気|き>をつけて！ " + partsJa.joinToString(" "))
             }
         }
     }
