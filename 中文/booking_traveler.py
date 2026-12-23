@@ -32,7 +32,8 @@
 Run:  python booking_traveler.py      (standard library only, Python 3.8+)
 
 All in-game text is Chinese / Japanese (switchable). Readings are drawn above
-the characters. Japanese strings mark readings as [kanji|kana]; Chinese pinyin
+the characters. Drag across text to copy it (without readings); right-click
+copies a whole sentence. Japanese strings mark readings as [kanji|kana]; Chinese pinyin
 comes from the tables below. Click any sentence to see it in the other language.
 """
 import datetime
@@ -76,38 +77,39 @@ PINYIN = {
     "入": "rù", "八": "bā", "公": "gōng", "六": "liù", "共": "gòng", "关": "guān",
     "典": "diǎn", "内": "nèi", "再": "zài", "冲": "chōng", "冷": "lěng", "凌": "líng",
     "几": "jǐ", "出": "chū", "分": "fēn", "列": "liè", "别": "bié", "到": "dào",
-    "刻": "kè", "前": "qián", "剩": "shèng", "剪": "jiǎn", "办": "bàn", "加": "jiā",
-    "务": "wù", "动": "dòng", "勤": "qín", "包": "bāo", "北": "běi", "十": "shí",
-    "午": "wǔ", "半": "bàn", "博": "bó", "历": "lì", "去": "qù", "参": "cān",
-    "友": "yǒu", "发": "fā", "口": "kǒu", "古": "gǔ", "句": "jù", "只": "zhǐ",
+    "制": "zhì", "刻": "kè", "前": "qián", "剩": "shèng", "剪": "jiǎn", "办": "bàn",
+    "加": "jiā", "务": "wù", "动": "dòng", "勤": "qín", "包": "bāo", "北": "běi",
+    "十": "shí", "午": "wǔ", "半": "bàn", "博": "bó", "历": "lì", "去": "qù",
+    "参": "cān", "友": "yǒu", "口": "kǒu", "古": "gǔ", "句": "jù", "只": "zhǐ",
     "可": "kě", "台": "tái", "史": "shǐ", "号": "hào", "司": "sī", "同": "tóng",
     "后": "hòu", "吗": "ma", "吧": "ba", "员": "yuán", "呢": "ne", "和": "hé",
     "哦": "ó", "哪": "nǎ", "售": "shòu", "唯": "wéi", "唱": "chàng", "商": "shāng",
-    "啊": "a", "喜": "xǐ", "喝": "hē", "囊": "náng", "四": "sì", "园": "yuán",
-    "图": "tú", "土": "tǔ", "在": "zài", "地": "dì", "场": "chǎng", "坐": "zuò",
-    "城": "chéng", "堵": "dǔ", "多": "duō", "夜": "yè", "够": "gòu", "大": "dà",
-    "天": "tiān", "央": "yāng", "好": "hǎo", "始": "shǐ", "子": "zi", "存": "cún",
-    "学": "xué", "安": "ān", "完": "wán", "宝": "bǎo", "家": "jiā", "宿": "sù",
-    "对": "duì", "小": "xiǎo", "就": "jiù", "展": "zhǎn", "峰": "fēng", "差": "chà",
-    "已": "yǐ", "市": "shì", "带": "dài", "常": "cháng", "年": "nián", "幻": "huàn",
-    "店": "diàn", "废": "fèi", "度": "dù", "座": "zuò", "开": "kāi", "张": "zhāng",
-    "当": "dāng", "影": "yǐng", "往": "wǎng", "待": "dài", "很": "hěn", "必": "bì",
-    "忘": "wàng", "快": "kuài", "思": "sī", "恕": "shù", "恭": "gōng", "息": "xī",
-    "您": "nín", "想": "xiǎng", "愉": "yú", "意": "yì", "憾": "hàn", "戏": "xì",
-    "成": "chéng", "我": "wǒ", "或": "huò", "房": "fáng", "手": "shǒu", "才": "cái",
-    "打": "dǎ", "托": "tuō", "技": "jì", "把": "bǎ", "投": "tóu", "折": "zhé",
-    "拍": "pāi", "拼": "pīn", "拿": "ná", "换": "huàn", "掉": "diào", "排": "pái",
-    "探": "tàn", "接": "jiē", "提": "tí", "摄": "shè", "摇": "yáo", "收": "shōu",
-    "放": "fàng", "新": "xīn", "方": "fāng", "旅": "lǚ", "族": "zú", "日": "rì",
-    "早": "zǎo", "时": "shí", "明": "míng", "星": "xīng", "是": "shì", "時": "shí",
-    "晚": "wǎn", "晨": "chén", "普": "pǔ", "曜": "yào", "最": "zuì", "月": "yuè",
-    "有": "yǒu", "朋": "péng", "期": "qī", "木": "mù", "本": "běn", "术": "shù",
-    "机": "jī", "李": "lǐ", "束": "shù", "条": "tiáo", "来": "lái", "柜": "guì",
-    "查": "chá", "标": "biāo", "梦": "mèng", "检": "jiǎn", "概": "gài", "樱": "yīng",
-    "次": "cì", "欢": "huān", "款": "kuǎn", "止": "zhǐ", "每": "měi", "比": "bǐ",
-    "毕": "bì", "水": "shuǐ", "没": "méi", "法": "fǎ", "注": "zhù", "洋": "yáng",
-    "活": "huó", "流": "liú", "海": "hǎi", "游": "yóu", "滚": "gǔn", "满": "mǎn",
-    "演": "yǎn", "漫": "màn", "火": "huǒ", "点": "diǎn", "热": "rè", "烹": "pēng",
+    "啊": "a", "喜": "xǐ", "喝": "hē", "囊": "náng", "四": "sì", "回": "huí",
+    "园": "yuán", "图": "tú", "土": "tǔ", "在": "zài", "地": "dì", "场": "chǎng",
+    "坐": "zuò", "城": "chéng", "堵": "dǔ", "复": "fù", "多": "duō", "夜": "yè",
+    "够": "gòu", "大": "dà", "天": "tiān", "央": "yāng", "好": "hǎo", "始": "shǐ",
+    "子": "zi", "存": "cún", "学": "xué", "安": "ān", "完": "wán", "宝": "bǎo",
+    "家": "jiā", "宿": "sù", "对": "duì", "小": "xiǎo", "就": "jiù", "展": "zhǎn",
+    "峰": "fēng", "差": "chà", "已": "yǐ", "市": "shì", "带": "dài", "常": "cháng",
+    "年": "nián", "幻": "huàn", "店": "diàn", "废": "fèi", "度": "dù", "座": "zuò",
+    "开": "kāi", "张": "zhāng", "当": "dāng", "影": "yǐng", "往": "wǎng", "待": "dài",
+    "很": "hěn", "必": "bì", "忘": "wàng", "快": "kuài", "思": "sī", "恕": "shù",
+    "恭": "gōng", "息": "xī", "您": "nín", "想": "xiǎng", "愉": "yú", "意": "yì",
+    "憾": "hàn", "戏": "xì", "成": "chéng", "我": "wǒ", "或": "huò", "房": "fáng",
+    "手": "shǒu", "才": "cái", "打": "dǎ", "托": "tuō", "技": "jì", "把": "bǎ",
+    "投": "tóu", "折": "zhé", "拍": "pāi", "拼": "pīn", "拿": "ná", "换": "huàn",
+    "掉": "diào", "排": "pái", "探": "tàn", "接": "jiē", "提": "tí", "摄": "shè",
+    "摇": "yáo", "收": "shōu", "放": "fàng", "新": "xīn", "方": "fāng", "旅": "lǚ",
+    "族": "zú", "日": "rì", "早": "zǎo", "时": "shí", "明": "míng", "星": "xīng",
+    "是": "shì", "時": "shí", "晚": "wǎn", "晨": "chén", "普": "pǔ", "曜": "yào",
+    "最": "zuì", "月": "yuè", "有": "yǒu", "朋": "péng", "期": "qī", "木": "mù",
+    "本": "běn", "术": "shù", "机": "jī", "李": "lǐ", "束": "shù", "条": "tiáo",
+    "来": "lái", "柜": "guì", "查": "chá", "标": "biāo", "梦": "mèng", "检": "jiǎn",
+    "概": "gài", "樱": "yīng", "次": "cì", "欢": "huān", "款": "kuǎn", "止": "zhǐ",
+    "每": "měi", "比": "bǐ", "毕": "bì", "水": "shuǐ", "没": "méi", "泉": "quán",
+    "法": "fǎ", "注": "zhù", "洋": "yáng", "活": "huó", "流": "liú", "海": "hǎi",
+    "深": "shēn", "温": "wēn", "游": "yóu", "滚": "gǔn", "满": "mǎn", "演": "yǎn",
+    "漫": "màn", "火": "huǒ", "点": "diǎn", "热": "rè", "烹": "pēng", "然": "rán",
     "熊": "xióng", "爆": "bào", "物": "wù", "猫": "māo", "玩": "wán", "现": "xiàn",
     "班": "bān", "理": "lǐ", "瓶": "píng", "用": "yòng", "电": "diàn", "登": "dēng",
     "的": "de", "目": "mù", "看": "kàn", "睡": "shuì", "短": "duǎn", "研": "yán",
@@ -123,19 +125,20 @@ PINYIN = {
     "财": "cái", "费": "fèi", "资": "zī", "赚": "zhuàn", "走": "zǒu", "赶": "gǎn",
     "起": "qǐ", "超": "chāo", "路": "lù", "身": "shēn", "车": "chē", "辑": "jí",
     "边": "biān", "达": "dá", "过": "guò", "迎": "yíng", "运": "yùn", "还": "hái",
-    "这": "zhè", "进": "jìn", "迟": "chí", "退": "tuì", "选": "xuǎn", "途": "tú",
-    "通": "tōng", "道": "dào", "遗": "yí", "那": "nà", "都": "dōu", "酒": "jiǔ",
-    "里": "lǐ", "重": "zhòng", "金": "jīn", "钟": "zhōng", "钱": "qián", "铁": "tiě",
-    "错": "cuò", "間": "jiān", "门": "mén", "闭": "bì", "问": "wèn", "间": "jiān",
-    "队": "duì", "阪": "bǎn", "随": "suí", "零": "líng", "需": "xū", "青": "qīng",
-    "音": "yīn", "须": "xū", "预": "yù", "频": "pín", "题": "tí", "飞": "fēi",
-    "饪": "rèn", "饭": "fàn", "馆": "guǎn", "高": "gāo", "鸟": "niǎo", "鿿": "xìng",
+    "这": "zhè", "进": "jìn", "迟": "chí", "退": "tuì", "送": "sòng", "选": "xuǎn",
+    "途": "tú", "通": "tōng", "道": "dào", "遗": "yí", "那": "nà", "都": "dōu",
+    "酒": "jiǔ", "里": "lǐ", "重": "zhòng", "金": "jīn", "钟": "zhōng", "钱": "qián",
+    "铁": "tiě", "错": "cuò", "間": "jiān", "门": "mén", "闭": "bì", "问": "wèn",
+    "间": "jiān", "队": "duì", "阪": "bǎn", "随": "suí", "零": "líng", "需": "xū",
+    "青": "qīng", "音": "yīn", "须": "xū", "预": "yù", "频": "pín", "题": "tí",
+    "飞": "fēi", "饪": "rèn", "饭": "fàn", "馆": "guǎn", "高": "gāo", "鸟": "niǎo",
+    "鿿": "xìng",
 }
 PHRASES = {
     "音乐": "yīn yuè", "同好": "tóng hào", "重新": "chóng xīn", "累计": "lěi jì", "旅舍": "lǚ shè", "一个": "yí gè",
     "一刻": "yí kè", "一共": "yí gòng", "一下": "yí xià", "一晚": "yì wǎn", "一般": "yì bān", "一条": "yì tiáo",
     "一张": "yì zhāng", "一天": "yì tiān", "不要": "bú yào", "不是": "bú shì", "不错": "bú cuò", "不对": "bú duì",
-    "不用": "bú yòng", "不过": "bú guò",
+    "不用": "bú yòng", "不过": "bú guò", "不了": "bù liǎo",
 }
 
 RUBY_RE = re.compile(r"\[([^|\[\]]+)\|([^\[\]]+)\]")
@@ -386,7 +389,9 @@ KINDS = {
 }
 HOTEL_NAMES = [P("青年旅舍", "ゲストハウス"), P("车站商务酒店", "[駅前|えきまえ]ビジネスホテル"),
                P("樱花大酒店", "さくらホテル"), P("月光旅馆", "[月光旅館|げっこうりょかん]"),
-               P("中央饭店", "セントラルホテル"), P("胶囊旅馆", "カプセルホテル")]
+               P("中央饭店", "セントラルホテル"), P("胶囊旅馆", "カプセルホテル"),
+               P("温泉旅馆", "[温泉旅館|おんせんりょかん]"), P("机场酒店", "[空港|くうこう]ホテル")]
+HOTELS_PER_CITY = 6
 HYPE = {1: P("冷门", "[地味|じみ]"), 2: P("一般", "[普通|ふつう]"), 3: P("不错", "まあまあ[人気|にんき]"),
         4: P("很火", "とても[人気|にんき]"), 5: P("爆满", "[超満員|ちょうまんいん]")}
 
@@ -413,7 +418,8 @@ class Game:
         self.events = {}
         self.flights = {}             # (city, day) -> list
         self.my_flights = []
-        self.res = None               # hotel reservation
+        self.stays = []               # hotel reservations (any number)
+        self.night_return = False
         self.next_id = 1
         self.city = self.rng.randrange(len(CITIES))
         self.maps = [self._make_map(i) for i in range(len(CITIES))]
@@ -474,10 +480,10 @@ class Game:
         airport = self._free_cell(used)
         used.append(airport)
         hotels = []
-        for i, name in enumerate(self.rng.sample(HOTEL_NAMES, 3)):
+        for i, name in enumerate(self.rng.sample(HOTEL_NAMES, HOTELS_PER_CITY)):
             cell = self._free_cell(used)
             used.append(cell)
-            rate = self.rng.randrange(*[(120, 201), (200, 301), (300, 451)][i], 10)
+            rate = self.rng.randrange(*[(120, 201), (200, 301), (300, 451)][i % 3], 10)
             hotels.append({"name": name, "pos": cell, "rate": rate})
         return {"airport": airport, "hotels": hotels}
 
@@ -572,14 +578,18 @@ class Game:
 
     def hotel_info(self, i):
         h = self.maps[self.city]["hotels"][i]
+        km, taxi, fare, _, _ = self.trip(h["pos"])
         text = P("{n}：一晚{p}。下午两点以后可以入住，退房时间是中午十二点以前。超时自动续住一晚，房费多加两成。",
                  "{n}：[一泊|いっぱく]{p}です。チェックインは[午後|ごご][2時|にじ]から、チェックアウトは[正午|しょうご]までです。[時間|じかん]を[過|す]ぎると[自動的|じどうてき]に[延泊|えんぱく]になり、[料金|りょうきん]は[2割|にわり][増|ま]しです。").f(
             n=h["name"], p=money(h["rate"]))
-        r = self.res
-        if r and r["city"] == self.city and r["hotel"] == i:
+        if self.pos != h["pos"]:
+            text += P("\n离这里{k}公里，坐出租车大约{t}，{m}。", "\nここから{k}キロ、タクシーで{t}ぐらい、{m}です。").f(
+                k=f"{km:.1f}", t=duration_p(taxi), m=money(fare))
+        for r in self.stays_at(i):
             state = P("已入住", "チェックイン[済|ず]み") if r["in"] else P("还没入住", "まだチェックインしていません")
-            text += P("\n您的预订：到{d}中午退房（{s}）。",
-                      "\nご[予約|よやく]：{d}の[正午|しょうご]にチェックアウト（{s}）。").f(d=date_p(r["out"]), s=state)
+            text += P("\n您的预订：{a}入住，{b}中午退房（{s}）。",
+                      "\nご[予約|よやく]：{a}にチェックイン、{b}の[正午|しょうご]にチェックアウト（{s}）。").f(
+                a=date_p(r["in_day"]), b=date_p(r["out"]), s=state)
         return text
 
     # ── schedule ──
@@ -597,9 +607,18 @@ class Game:
         return None
 
     # ── passing time ──
+    def stays_here(self):
+        return sorted((r for r in self.stays if r["city"] == self.city), key=lambda r: (not r["in"], r["in_day"]))
+
+    def stays_at(self, i):
+        return [r for r in self.stays_here() if r["hotel"] == i]
+
+    def hotel(self, r):
+        return self.maps[r["city"]]["hotels"][r["hotel"]]
+
     def covered(self, night):
-        r = self.res
-        return bool(r and r["city"] == self.city and r["in_day"] <= night < r["out"])
+        """Reservations in this city that include the given night."""
+        return [r for r in self.stays_here() if r["in_day"] <= night < r["out"]]
 
     def advance(self, minutes, flying=False):
         target = self.now + minutes
@@ -610,9 +629,14 @@ class Game:
                 if not flying:
                     self._night_check(self.day - 1)
             if not flying and not self.over:
-                if self.tod == 23 * 60 and not self.covered(self.day):
-                    self.say("sys", P("快到半夜了，今晚还没有订酒店！",
-                                      "もうすぐ[夜中|よなか]です。[今夜|こんや]のホテルがまだ[予約|よやく]されていません！"))
+                if self.tod == 23 * 60:
+                    tonight = self.covered(self.day)
+                    if not tonight:
+                        self.say("sys", P("快到半夜了，今晚还没有订酒店！",
+                                          "もうすぐ[夜中|よなか]です。[今夜|こんや]のホテルがまだ[予約|よやく]されていません！"))
+                    elif all(self.hotel(r)["pos"] != self.pos for r in tonight):
+                        self.say("sys", P("半夜十二点以前请回酒店，不然要付夜间车费回去。",
+                                          "[夜中|よなか]の[12時|じゅうにじ]までにホテルへ[戻|もど]ってください。[戻|もど]らないと、[深夜料金|しんやりょうきん]のタクシーで[帰|かえ]ることになります。"))
                 if self.tod == HOTEL_OUT:
                     self._checkout_deadline()
             self._expire()
@@ -634,36 +658,73 @@ class Game:
                 self.say("sys", P("恭喜！达到目标了！还可以继续玩。", "おめでとうございます！[目標|もくひょう][達成|たっせい]です！このまま[続|つづ]けて[遊|あそ]べます。"))
 
     def _night_check(self, night):
-        if self.covered(night):
+        tonight = self.covered(night)
+        if not tonight:
+            hotels = self.maps[self.city]["hotels"]
+            i = min(range(len(hotels)), key=lambda k: hotels[k]["rate"])
+            cost = int(hotels[i]["rate"] * 1.5)
+            if self.money < cost:
+                self.game_over(P("半夜了，可是钱不够住酒店。", "[夜中|よなか]になりましたが、ホテル[代|だい]が[足|た]りません。"))
+                return
+            self.money -= cost
+            tonight = [{"city": self.city, "hotel": i, "in_day": night, "out": night + 1, "in": False}]
+            self.stays += tonight
+            self.say("hotel", P("您今晚没有订房，只好临时入住{n}，收费{m}。请在中午以前退房。",
+                                "[今夜|こんや]のご[予約|よやく]がないので、{n}に[緊急|きんきゅう]で[宿泊|しゅくはく]となります。[料金|りょうきん]は{m}です。[正午|しょうご]までにチェックアウトしてください。")
+                     .f(n=hotels[i]["name"], m=money(cost)))
+        for r in tonight:
+            if self.hotel(r)["pos"] == self.pos:
+                r["in"] = True
+                return
+        self.night_return = True          # resolved once the current action ends
+
+    def settle(self):
+        """A night can only be spent at a hotel: go there if you are elsewhere."""
+        if not self.night_return or self.over or self.dialog:
             return
-        hotels = self.maps[self.city]["hotels"]
-        i = min(range(len(hotels)), key=lambda k: hotels[k]["rate"])
-        cost = int(hotels[i]["rate"] * 1.5)
-        if self.money < cost:
-            self.game_over(P("半夜了，可是钱不够住酒店。", "[夜中|よなか]になりましたが、ホテル[代|だい]が[足|た]りません。"))
+        self.night_return = False
+        tonight = self.covered(self.day - 1)
+        if not tonight:
             return
-        self.money -= cost
-        self.res = {"city": self.city, "hotel": i, "in_day": night, "out": night + 1, "in": True}
-        self.say("hotel", P("您半夜没有地方住，临时入住{n}，收费{m}。请在中午以前退房。",
-                            "[泊|と]まる[所|ところ]がなかったので、{n}に[緊急|きんきゅう]で[宿泊|しゅくはく]しました。[料金|りょうきん]は{m}です。[正午|しょうご]までにチェックアウトしてください。")
-                 .f(n=hotels[i]["name"], m=money(cost)))
+        here = [r for r in tonight if self.hotel(r)["pos"] == self.pos]
+        r = here[0] if here else min(tonight, key=lambda r: self.trip(self.hotel(r)["pos"])[0])
+        r["in"] = True
+        if here:
+            return
+        dest = self.hotel(r)["pos"]
+        _, taxi, fare, walk, _ = self.trip(dest)
+        by_taxi = self.money >= fare
+        if by_taxi:
+            self.money -= fare
+        self.pos = dest
+        self.say("driver" if by_taxi else "sys",
+                 P("夜深了，送您回{n}。车费{m}。", "もう[夜遅|よるおそ]いので、{n}までお[送|おく]りします。[料金|りょうきん]は{m}です。").f(
+                     n=self.hotel(r)["name"], m=money(fare))
+                 if by_taxi else
+                 P("没钱坐车，只好走回{n}。", "タクシー[代|だい]がないので、{n}まで[歩|ある]いて[帰|かえ]りました。").f(n=self.hotel(r)["name"]))
+        self.advance(taxi if by_taxi else walk)
 
     def _checkout_deadline(self):
-        r = self.res
-        if not r or r["city"] != self.city or self.day < r["out"]:
-            return
-        if not r["in"]:
-            self.res = None
-            return
-        h = self.maps[self.city]["hotels"][r["hotel"]]
-        cost = int(h["rate"] * 1.2)
-        if self.money < cost:
-            self.game_over(P("过了退房时间，可是付不起续住费。", "チェックアウトの[時間|じかん]を[過|す]ぎましたが、[延泊料金|えんぱくりょうきん]が[払|はら]えません。"))
-            return
-        self.money -= cost
-        r["out"] += 1
-        self.say("hotel", P("您没有在中午以前退房，已经自动续住一晚，收费{m}。",
-                            "[正午|しょうご]までにチェックアウトされなかったため、[自動|じどう]で[一泊|いっぱく][延長|えんちょう]しました。{m}いただきます。").f(m=money(cost)))
+        for r in list(self.stays):
+            if self.day < r["out"]:
+                continue
+            if not r["in"]:
+                self.stays.remove(r)
+                continue
+            if r["city"] != self.city:
+                continue
+            f = self.departing_flight()
+            if f and f["dep"] // 1440 == self.day and self.pos == self.maps[self.city]["airport"]:
+                continue                  # leaving without checkout: fined at departure instead
+            h = self.hotel(r)
+            cost = int(h["rate"] * 1.2)
+            if self.money < cost:
+                self.game_over(P("过了退房时间，可是付不起续住费。", "チェックアウトの[時間|じかん]を[過|す]ぎましたが、[延泊料金|えんぱくりょうきん]が[払|はら]えません。"))
+                return
+            self.money -= cost
+            r["out"] += 1
+            self.say("hotel", P("您没有在中午以前退{n}的房，已经自动续住一晚，收费{m}。",
+                                "[正午|しょうご]までに{n}をチェックアウトされなかったため、[自動|じどう]で[一泊|いっぱく][延長|えんちょう]しました。{m}いただきます。").f(n=h["name"], m=money(cost)))
 
     def _expire(self):
         for eid, e in list(self.events.items()):
@@ -806,15 +867,19 @@ class Game:
     # ── hotels ──
     def book_hotel(self, i):
         h = self.maps[self.city]["hotels"][i]
-        r = self.res
-        if r and r["city"] == self.city and self.day < r["out"]:
-            self.say("hotel", P("您已经有一个预订了。要多住，请续住；要换酒店，请先退房。",
-                                "すでにご[予約|よやく]があります。[延泊|えんぱく]するか、[先|さき]にチェックアウトしてください。"))
-            return
-        if r and r["city"] == self.city and r["in"]:
-            self.say("hotel", P("请先退房。", "[先|さき]にチェックアウトをお[願|ねが]いします。"))
-            return
-        self.say("me", P("你好，我想订{n}的房间，从今天住。", "{n}の[部屋|へや]を[今日|きょう]から[予約|よやく]したいです。").f(n=h["name"]))
+        self.say("me", P("你好，我想订{n}的房间。", "{n}の[部屋|へや]を[予約|よやく]したいんですが。").f(n=h["name"]))
+        today = self.day
+
+        def pick_day(d):
+            def fn():
+                self._pick_nights(i, d)
+            return (day_p(d, today, 0) + P("开始住。", "から[泊|と]まります。"), fn)
+
+        self.say("hotel", P("请问您从哪天开始住？", "いつからのご[宿泊|しゅくはく]ですか。"))
+        self.ask([pick_day(today + k) for k in range(4)] + [self.cancel_option("hotel")])
+
+    def _pick_nights(self, i, start):
+        h = self.maps[self.city]["hotels"][i]
 
         def choose(n):
             def fn():
@@ -822,34 +887,44 @@ class Game:
                 if self.money < cost:
                     self.say("hotel", P("不好意思，您的钱不够付房费。", "[申|もう]し[訳|わけ]ありませんが、[宿泊料金|しゅくはくりょうきん]が[足|た]りません。"))
                     return
-                out = self.day + n
+                out = start + n
 
                 def ok():
+                    if self.money < cost or self.day > start:
+                        self.say("hotel", P("不好意思，现在订不了了。", "[申|もう]し[訳|わけ]ありませんが、ご[予約|よやく]できなくなりました。"))
+                        return
                     self.money -= cost
-                    self.res = {"city": self.city, "hotel": i, "in_day": self.day, "out": out, "in": False}
-                    self.say("hotel", P("预订好了，一共{m}。下午两点以后请来办理入住。",
-                                        "ご[予約|よやく]を[承|うけたまわ]りました。{m}です。[午後|ごご][2時|にじ][以降|いこう]にチェックインしてください。").f(m=money(cost)))
-                    for f in self.my_flights:
-                        if f["src"] == self.city and f["dep"] // 1440 != out:
-                            self.say("hotel", P("请注意：退房日和您的航班不是同一天。", "ご[注意|ちゅうい]ください。チェックアウトの[日|ひ]とフライトの[日|ひ]が[違|ちが]います。"))
+                    others = [r for r in self.stays_here() if r["in_day"] < out and start < r["out"]]
+                    self.stays.append({"city": self.city, "hotel": i, "in_day": start, "out": out, "in": False})
+                    self.say("hotel", P("预订好了，一共{m}。入住那天下午两点以后请来办理手续。",
+                                        "ご[予約|よやく]を[承|うけたまわ]りました。{m}です。[当日|とうじつ]は[午後|ごご][2時|にじ][以降|いこう]にチェックインしてください。").f(m=money(cost)))
+                    if others:
+                        self.say("hotel", P("请注意：同一个晚上您还订了别的房间。", "ご[注意|ちゅうい]ください。[同|おな]じ[夜|よる]に[別|べつ]のご[予約|よやく]もあります。"))
+                    f = self.departing_flight()
+                    if f and f["dep"] // 1440 != out:
+                        self.say("hotel", P("请注意：退房日和您的航班不是同一天。", "ご[注意|ちゅうい]ください。チェックアウトの[日|ひ]とフライトの[日|ひ]が[違|ちが]います。"))
 
                 self.quiz_time("hotel", P("好的，住{n}晚。那您最晚什么时候退房？",
                                           "{n}[泊|はく]ですね。では、チェックアウトはいつまでですか。").f(n=n),
                                out * 1440 + HOTEL_OUT, ok)
-            label = P("住{n}晚。", "{n}[泊|はく]します。").f(n=n)
-            return (label, fn)
+            return (P("住{n}晚。", "{n}[泊|はく]します。").f(n=n), fn)
 
         self.say("hotel", P("请问您住几晚？一晚{m}。", "[何泊|なんぱく]なさいますか。[一泊|いっぱく]{m}です。").f(m=money(h["rate"])))
         self.ask([choose(n) for n in (1, 2, 3, 4)] + [self.cancel_option("hotel")])
 
-    def _my_res(self, i):
-        r = self.res
-        return r if r and r["city"] == self.city and r["hotel"] == i else None
+    def can_check_in(self, i):
+        if self.pos != self.maps[self.city]["hotels"][i]["pos"]:
+            return None
+        return next((r for r in self.stays_at(i) if not r["in"] and r["in_day"] <= self.day < r["out"]), None)
+
+    def checked_in(self, i):
+        if self.pos != self.maps[self.city]["hotels"][i]["pos"]:
+            return None
+        return next((r for r in self.stays_at(i) if r["in"]), None)
 
     def check_in(self, i):
-        r = self._my_res(i)
-        h = self.maps[self.city]["hotels"][i]
-        if not r or r["in"] or self.pos != h["pos"]:
+        r = self.can_check_in(i)
+        if not r:
             return
         if self.day == r["in_day"] and self.tod < HOTEL_IN:
             self.say("hotel", P("现在还早，下午两点以后才能入住。", "まだ[早|はや]いです。チェックインは[午後|ごご][2時|にじ]からです。"))
@@ -859,18 +934,19 @@ class Game:
         self.advance(10)
 
     def check_out(self, i):
-        r = self._my_res(i)
-        if not r or not r["in"] or self.pos != self.maps[self.city]["hotels"][i]["pos"]:
+        r = self.checked_in(i)
+        if not r:
             return
-        self.res = None
+        self.stays.remove(r)
         self.say("hotel", P("退房手续办好了。欢迎下次光临！", "チェックアウトが[完了|かんりょう]しました。またのご[利用|りよう]をお[待|ま]ちしております。"))
         self.advance(10)
 
     def extend(self, i):
-        r = self._my_res(i)
-        if not r:
+        stays = self.stays_at(i)
+        if not stays:
             return
-        rate = self.maps[self.city]["hotels"][i]["rate"]
+        r = stays[0]
+        rate = self.hotel(r)["rate"]
         if self.money < rate:
             self.say("hotel", P("钱不够续住。", "[延泊|えんぱく]の[料金|りょうきん]が[足|た]りません。"))
             return
@@ -880,14 +956,25 @@ class Game:
                  .f(m=money(rate), d=date_p(r["out"])))
 
     def sleep(self):
-        r = self.res
-        if not r or r["city"] != self.city or not r["in"] or self.pos != self.maps[self.city]["hotels"][r["hotel"]]["pos"]:
+        if not any(r["in"] and self.hotel(r)["pos"] == self.pos for r in self.stays_here()):
             return
         delta = (7 * 60 - self.tod) % 1440 or 1440
         self.say("sys", P("晚安……", "おやすみなさい……"))
         self.advance(delta)
         if not self.over:
             self.say("sys", P("早上好！现在是{t}。", "おはようございます！[今|いま]は{t}です。").f(t=time_p(self.now, 1)))
+
+    def go_hotel(self):
+        """Offer a ride to tonight's (or the next) reserved hotel."""
+        stays = self.covered(self.day) or self.stays_here()
+        if not stays:
+            self.say("sys", P("您在这个城市还没订酒店。", "この[都市|とし]のホテルはまだ[予約|よやく]していません。"))
+            return
+        dest = min((self.hotel(r)["pos"] for r in stays), key=lambda p: self.trip(p)[0])
+        if tuple(dest) == tuple(self.pos):
+            self.say("sys", P("您已经在酒店了。", "もうホテルにいます。"))
+        else:
+            self.travel(dest)
 
     # ── flights ──
     def book_flight(self, f):
@@ -908,16 +995,20 @@ class Game:
             return
         if counter:
             self.say("air", P("在柜台买打九折。", "カウンターでのご[購入|こうにゅう]は[1割引|いちわりびき]です。"))
-        r = self.res if self.res and self.res["city"] == self.city else None
         dep_day = f["dep"] // 1440
+        stays = self.stays_here()
+        used = [x for x in stays if x["in_day"] <= dep_day]
+        last = max(used, key=lambda x: x["out"]) if used else None
         extra = 0
-        if r and dep_day > r["out"]:
-            nights = dep_day - r["out"]
-            extra = nights * self.maps[self.city]["hotels"][r["hotel"]]["rate"]
+        if last and dep_day > last["out"]:
+            nights = dep_day - last["out"]
+            extra = nights * self.hotel(last)["rate"]
             self.say("hotel", P("您的退房日比航班早。需要续住{n}晚，房费{m}。", "チェックアウトがフライトより[早|はや]いです。{n}[泊|はく]の[延泊|えんぱく]が[必要|ひつよう]で、{m}かかります。")
                      .f(n=nights, m=money(extra)))
-        elif r and dep_day < r["out"]:
+        elif last and dep_day < last["out"]:
             self.say("hotel", P("您打算提前离开，房费不退。起飞以前别忘了退房。", "[早|はや]めのご[出発|しゅっぱつ]ですね。[返金|へんきん]はできません。[出発|しゅっぱつ]の[前|まえ]にチェックアウトをお[忘|わす]れなく。"))
+        if any(x["in_day"] >= dep_day for x in stays):
+            self.say("hotel", P("请注意：您还订了起飞以后的房间。", "ご[注意|ちゅうい]ください。[出発後|しゅっぱつご]のご[宿泊|しゅくはく][予約|よやく]もあります。"))
         if self.money < price + extra:
             self.say("air", P("您的钱不够。", "お[金|かね]が[足|た]りません。"))
             return
@@ -928,7 +1019,7 @@ class Game:
                 return
             self.money -= price + extra
             if extra:
-                self.res["out"] = dep_day
+                last["out"] = dep_day
             self.my_flights.append(dict(f))
             self.say("air", P("出票了，一共{m}。请提前到机场！", "[発券|はっけん]しました。{m}です。お[早|はや]めに[空港|くうこう]へお[越|こ]しください！").f(m=money(price + extra)))
 
@@ -1015,10 +1106,14 @@ class Game:
         self.advance(f["dep"] - self.now)
         if self.over:
             return
-        r = self.res
-        if r and r["city"] == self.city:
-            fine = int(self.maps[self.city]["hotels"][r["hotel"]]["rate"] * 1.5)
-            self.res = None
+        fine = 0
+        for r in self.stays_here():
+            if r["in_day"] > self.day:
+                continue                  # a later booking stays valid
+            if r["in"]:
+                fine += int(self.hotel(r)["rate"] * 1.5)
+            self.stays.remove(r)
+        if fine:
             if self.money < fine:
                 self.money = 0
                 self.game_over(P("您没退房就走了，可是付不起罚款。", "チェックアウトせずに[出発|しゅっぱつ]しましたが、[違約金|いやくきん]が[払|はら]えません。"))
@@ -1054,8 +1149,18 @@ class Fonts:
                 self.sets[i, name] = (base, ruby, base.metrics("linespace"), ruby.metrics("linespace"))
 
 
+def plain_text(text, lang):
+    """The sentence without readings, for copying."""
+    return "".join(t for t, _ in tokenize(text, "zh" if lang == 0 else "ja"))
+
+
+def bind_copy(widget, app, getter):
+    for seq in ("<Button-3>", "<Button-2>"):
+        widget.bind(seq, lambda e: app.copy(getter()))
+
+
 def draw_text(canvas, fonts, lang, text, x, y, width, size="n", fill="#222",
-              tags=(), max_lines=99):
+              tags=(), max_lines=99, record=None):
     """Draw ruby text with wrapping. Returns (height, widest line)."""
     base, ruby, bh, rh = fonts.sets[lang, size]
     if not fonts.ruby_on:
@@ -1064,6 +1169,8 @@ def draw_text(canvas, fonts, lang, text, x, y, width, size="n", fill="#222",
     cx, cy, widest, lines = 0, 0, 0, 1
     for tok, reading in tokenize(text, "zh" if lang == 0 else "ja"):
         if tok == "\n":
+            if record is not None:
+                record.append((x + cx, y + cy, x + cx, y + cy + line_h, "\n"))
             cx, cy, lines = 0, cy + line_h, lines + 1
             continue
         rd = reading if fonts.ruby_on else ""
@@ -1077,6 +1184,8 @@ def draw_text(canvas, fonts, lang, text, x, y, width, size="n", fill="#222",
                                fill="#777" if fill == "#222" else fill, tags=tags)
         canvas.create_text(x + cx + w / 2, y + cy + rh, text=tok, font=base, anchor="n",
                            fill=fill, tags=tags)
+        if record is not None:
+            record.append((x + cx, y + cy, x + cx + w, y + cy + line_h, tok))
         cx += w
         widest = max(widest, cx)
     return cy + line_h, widest
@@ -1089,6 +1198,7 @@ class RubyButton(tk.Canvas):
         h, w = draw_text(self, app.fonts, app.lang, text[app.lang], 6, 2, 420, size)
         self.configure(width=w + 11, height=h + 1)
         self.bind("<Button-1>", lambda e: command())
+        bind_copy(self, app, lambda: plain_text(text[app.lang], app.lang))
 
 
 class RubyView(tk.Frame):
@@ -1107,6 +1217,14 @@ class RubyView(tk.Frame):
         self.canvas.bind("<Configure>", lambda e: self.render())
         for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             self.canvas.bind(seq, self.wheel)
+        self.toks, self.paras = [], []
+        self.anchor, self.press, self.dragging = 0, (0, 0), False
+        self.canvas.configure(cursor="xterm")
+        self.canvas.bind("<ButtonPress-1>", self.on_press)
+        self.canvas.bind("<B1-Motion>", self.on_drag)
+        self.canvas.bind("<ButtonRelease-1>", self.on_release)
+        for seq in ("<Button-3>", "<Button-2>"):
+            self.canvas.bind(seq, self.on_right)
 
     def wheel(self, e):
         up = e.num == 4 or getattr(e, "delta", 0) > 0
@@ -1124,23 +1242,86 @@ class RubyView(tk.Frame):
     def render(self):
         c = self.canvas
         c.delete("all")
+        self.toks, self.paras, block = [], [], 0
         width = max(c.winfo_width(), int(c.cget("width")))
         y = 4
         for n, (key, text, color, click) in enumerate(self.items):
-            tag = f"p{n}"
             lang = self.app.lang
-            h, _ = draw_text(c, self.app.fonts, lang, text[lang], 6, y, width - 14, self.size, color, (tag,))
+            parts = [(lang, 6, width - 14, self.size, color)]
             if key in self.opened:
-                h2, _ = draw_text(c, self.app.fonts, 1 - lang, text[1 - lang], 20, y + h,
-                                  width - 28, "s", "#2e7d32", (tag,))
-                h += h2
-            back = c.create_rectangle(2, y - 1, width - 2, y + h, outline="", fill="white", tags=(tag,))
-            c.tag_lower(back)
-            c.tag_bind(tag, "<Button-1>", lambda e, k=key, f=click: self.clicked(k, f))
-            y += h + 5
+                parts.append((1 - lang, 20, width - 28, "s", "#2e7d32"))
+            top = y
+            for lg, x, w, size, fill in parts:
+                rec = []
+                h, _ = draw_text(c, self.app.fonts, lg, text[lg], x, y, w, size, fill, record=rec)
+                self.toks += [r + (block,) for r in rec]
+                block += 1
+                y += h
+            self.paras.append((top, y, key, click, block - len(parts), plain_text(text[lang], lang)))
+            y += 5
         c.configure(scrollregion=(0, 0, width, max(y, c.winfo_height())))
         if self.to_end:
             c.yview_moveto(1.0)
+
+    # ── mouse: drag selects, plain click acts, right-click copies ──
+    def point(self, e):
+        return self.canvas.canvasx(e.x), self.canvas.canvasy(e.y)
+
+    def index_at(self, x, y):
+        def dist(i):
+            x0, y0, x1, y1 = self.toks[i][:4]
+            return (max(y0 - y, 0, y - y1 + 1), max(x0 - x, 0, x - x1 + 1))
+        return min(range(len(self.toks)), key=dist) if self.toks else None
+
+    def on_press(self, e):
+        self.press, self.dragging = (e.x, e.y), False
+        self.anchor = self.index_at(*self.point(e))
+        self.canvas.delete("sel")
+
+    def on_drag(self, e):
+        if abs(e.x - self.press[0]) + abs(e.y - self.press[1]) > 4:
+            self.dragging = True
+        if not self.dragging or self.anchor is None:
+            return
+        if e.y < 0 or e.y > self.canvas.winfo_height():
+            self.canvas.yview_scroll(-1 if e.y < 0 else 1, "units")
+        end = self.index_at(*self.point(e))
+        self.select_range(*sorted((self.anchor, end)))
+
+    def select_range(self, a, b):
+        c = self.canvas
+        c.delete("sel")
+        out, block = [], self.toks[a][5]
+        for x0, y0, x1, y1, tok, blk in self.toks[a:b + 1]:
+            if blk != block:
+                out.append("\n")
+                block = blk
+            out.append(tok)
+            if x1 > x0:
+                c.create_rectangle(x0, y0, x1, y1 - 2, fill="#b3d4ff", outline="", tags="sel")
+        c.tag_lower("sel")
+        self.app.selection = "".join(out)
+
+    def on_release(self, e):
+        if self.dragging:
+            self.app.copy(self.app.selection)
+            return
+        x, y = self.point(e)
+        for top, bottom, key, fn, _, _ in self.paras:
+            if top - 2 <= y <= bottom + 2:
+                self.clicked(key, fn)
+                return
+
+    def on_right(self, e):
+        x, y = self.point(e)
+        for top, bottom, key, fn, first, text in self.paras:
+            if top - 2 <= y <= bottom + 2:
+                i = self.index_at(x, y)
+                if i is not None and self.toks[i][5] != first:      # the translation line
+                    blk = self.toks[i][5]
+                    text = "".join(t[4] for t in self.toks if t[5] == blk)
+                self.app.copy(text)
+                return
 
     def clicked(self, key, fn):
         if fn:
@@ -1164,6 +1345,9 @@ class App:
         self.lang = 0
         self.fonts = Fonts(root)
         root.title("订票旅行家 / 予約トラベラー")
+        self.selection, self.toast = "", None
+        root.bind_all("<Control-c>", self.copy_key)
+        root.bind_all("<Command-c>" if root.tk.call("tk", "windowingsystem") == "aqua" else "<Control-C>", self.copy_key)
         if root.winfo_screenheight() < 900:          # small laptop screens
             self.CELL, self.HOUR_H, self.LIST_H, self.CHAT_H = 7, 16, 150, 130
             root.geometry("1340x730")
@@ -1179,6 +1363,28 @@ class App:
         self.flight_day = 0
         self.wait_h, self.wait_m = "12", "00"
         self.build()
+
+    # ── clipboard ──
+    def copy(self, text):
+        if not text:
+            return
+        self.selection = text
+        self.root.clipboard_clear()
+        self.root.clipboard_append(text)
+        if self.toast and self.toast.winfo_exists():
+            self.toast.destroy()
+        self.toast = tk.Frame(self.root, bg="#333")
+        msg = P("已复制", "コピーしました")
+        c = tk.Canvas(self.toast, bg="#333", highlightthickness=0)
+        h, w = draw_text(c, self.fonts, self.lang, msg[self.lang], 8, 2, 400, "s", "white")
+        c.configure(width=w + 16, height=h + 2)
+        c.pack()
+        self.toast.place(relx=0.5, y=4, anchor="n")
+        self.root.after(1200, self.toast.destroy)
+
+    def copy_key(self, e):
+        if not isinstance(e.widget, (tk.Spinbox, tk.Entry)):
+            self.copy(self.selection)
 
     # ── layout ──
     def build(self):
@@ -1197,6 +1403,7 @@ class App:
         self.map = tk.Canvas(left, width=side, height=side, bg="#f4f1e8", highlightthickness=1)
         self.map.pack()
         self.map.bind("<Button-1>", self.map_click)
+        self.map.bind("<Motion>", self.map_hover)
         self.waitbar = tk.Frame(left)
         self.waitbar.pack(fill="x", pady=2)
 
@@ -1238,11 +1445,13 @@ class App:
         if self.game.over or self.game.dialog:
             return
         fn(*args)
+        self.game.settle()
         self.view_day = self.game.day
         self.refresh()
 
     def reply(self, i):
         self.game.answer(i)
+        self.game.settle()
         self.view_day = self.game.day
         self.refresh()
 
@@ -1293,6 +1502,7 @@ class App:
         h, w = draw_text(c, self.fonts, self.lang, text[self.lang], 2, 1, 1200, size)
         c.configure(width=w + 6, height=h + 2)
         c.pack(side=side, padx=4)
+        bind_copy(c, self, lambda: plain_text(text[self.lang], self.lang))
         return c
 
     def draw_top(self):
@@ -1325,7 +1535,7 @@ class App:
             c.create_line(0, i * s, MAP_SIZE * s, i * s, fill="#ddd6c4")
         for sel, (x, y), color, mark in self.places():
             cx, cy = x * s + s / 2, y * s + s / 2
-            booked = sel[0] == "event" and g.events[sel[1]]["booked"]
+            booked = (sel[0] == "event" and g.events[sel[1]]["booked"]) or (sel[0] == "hotel" and g.stays_at(sel[1]))
             if sel == self.selected:
                 c.create_oval(cx - 15, cy - 15, cx + 15, cy + 15, outline="#ff6f00", width=3)
             c.create_oval(cx - 10, cy - 10, cx + 10, cy + 10, fill=color,
@@ -1339,15 +1549,41 @@ class App:
         c.create_oval(px - 13, py - 13, px + 13, py + 13, outline="#00c853", width=3)
         c.create_polygon(px, py - 12, px - 6, py - 22, px + 6, py - 22, fill="#00c853")
 
-    def map_click(self, ev):
+    def map_hover(self, ev):
+        """Name of the place under the pointer."""
+        self.map.delete("tip")
+        sel = self.place_at(ev.x, ev.y)
+        if not sel:
+            return
+        g = self.game
+        if sel[0] == "hotel":
+            name = g.maps[g.city]["hotels"][sel[1]]["name"]
+        elif sel[0] == "event":
+            name = g.events[sel[1]]["name"]
+        else:
+            name = P("机场", "[空港|くうこう]")
+        side = self.CELL * MAP_SIZE
+        rec = []
+        h, w = draw_text(self.map, self.fonts, self.lang, name[self.lang], 0, 0, side, "s", tags=("tip",), record=rec)
+        x = min(max(ev.x - w / 2, 4), side - w - 4)
+        y = ev.y - h - 16 if ev.y > h + 20 else ev.y + 18
+        self.map.move("tip", x, y)
+        back = self.map.create_rectangle(x - 3, y - 1, x + w + 3, y + h, fill="#fffde7", outline="#999", tags="tip")
+        self.map.tag_lower(back, self.map.find_withtag("tip")[0])
+
+    def place_at(self, x, y):
         s = self.CELL
         best = None
-        for sel, (x, y), _, _ in self.places():
-            d = math.hypot(ev.x - (x * s + s / 2), ev.y - (y * s + s / 2))
+        for sel, (px, py), _, _ in self.places():
+            d = math.hypot(x - (px * s + s / 2), y - (py * s + s / 2))
             if d <= 13 and (best is None or d < best[0]):
                 best = (d, sel)
+        return best[1] if best else None
+
+    def map_click(self, ev):
+        s = self.CELL
         cell = (min(MAP_SIZE - 1, max(0, ev.x // s)), min(MAP_SIZE - 1, max(0, ev.y // s)))
-        self.select(best[1] if best else ("cell", cell))
+        self.select(self.place_at(ev.x, ev.y) or ("cell", cell))
 
     def draw_waitbar(self):
         self.clear(self.waitbar)
@@ -1375,6 +1611,7 @@ class App:
             self.do(self.game.wait_until, t)
 
         self.button(row2, P("开始等", "[待|ま]つ"), until)
+        self.button(row2, P("回酒店", "ホテルへ[帰|かえ]る"), lambda: self.do(self.game.go_hotel), bg="#ffe0e0")
 
     def draw_tabs(self):
         self.clear(self.tabs)
@@ -1418,9 +1655,9 @@ class App:
                     add(("event", obj["id"]), obj["name"])
                 else:
                     add(("myflight", obj), P(obj["no"] + "航班去", obj["no"] + "[便|びん]　") + CITIES[obj["dst"]] + P("", "[行|い]き"))
-            r = g.res
-            if r and r["city"] == g.city:
-                add(("hotel", r["hotel"]), g.maps[g.city]["hotels"][r["hotel"]]["name"])
+            for n, r in enumerate(g.stays_here()):
+                text = g.hotel(r)["name"] + P("　{a}到{b}", "　{a}から{b}まで").f(a=date_p(r["in_day"]), b=date_p(r["out"]))
+                items.append((f"stay{n}", text, "#c62828", lambda i=r["hotel"]: self.select(("hotel", i))))
         else:
             items.append(("tot", P("累计收入：", "[累計収入|るいけいしゅうにゅう]：") + money(g.total_income), "#222", None))
             for n, s in enumerate(g.streams):
@@ -1451,16 +1688,13 @@ class App:
         elif kind == "hotel":
             i = sel[1]
             dest, text = city["hotels"][i]["pos"], g.hotel_info(i)
-            r = g._my_res(i)
-            here = g.pos == dest
-            if not r or g.day >= r["out"]:
-                buttons.append((P("订房间", "[部屋|へや]を[予約|よやく]する"), lambda: self.do(g.book_hotel, i)))
-            if r:
-                if here and not r["in"]:
-                    buttons.append((P("办理入住", "チェックイン"), lambda: self.do(g.check_in, i)))
-                if here and r["in"]:
-                    buttons.append((P("退房", "チェックアウト"), lambda: self.do(g.check_out, i)))
-                    buttons.append((P("睡到早上七点", "[朝|あさ][7時|しちじ]まで[寝|ね]る"), lambda: self.do(g.sleep)))
+            buttons.append((P("订房间", "[部屋|へや]を[予約|よやく]する"), lambda: self.do(g.book_hotel, i)))
+            if g.can_check_in(i):
+                buttons.append((P("办理入住", "チェックイン"), lambda: self.do(g.check_in, i)))
+            if g.checked_in(i):
+                buttons.append((P("退房", "チェックアウト"), lambda: self.do(g.check_out, i)))
+                buttons.append((P("睡到早上七点", "[朝|あさ][7時|しちじ]まで[寝|ね]る"), lambda: self.do(g.sleep)))
+            if g.stays_at(i):
                 buttons.append((P("续住一晚", "[延泊|えんぱく]する"), lambda: self.do(g.extend, i)))
         elif kind in ("flight", "myflight", "airport"):
             dest = city["airport"]
@@ -1503,18 +1737,21 @@ class App:
             c.create_line(x0, y, x0 + 4 * dw, y, fill="#e0e0e0")
             if h < 24:
                 c.create_text(x0 - 4, y, text=f"{h:02d}:00", anchor="ne", font=("TkDefaultFont", 7))
-        r = g.res
         items = g.bookings()
         for col in range(4):
             d = self.view_day + col
             x = x0 + col * dw
             c.create_line(x, 0, x, y0 + 24 * hh, fill="#bbb")
-            if r and r["city"] == g.city and r["in_day"] <= d <= r["out"]:
-                top = 14 * 60 if d == r["in_day"] else 0
+            for k, r in enumerate(g.stays_here()):
+                if not r["in_day"] <= d <= r["out"]:
+                    continue
+                top = HOTEL_IN if d == r["in_day"] else 0
                 end = HOTEL_OUT if d == r["out"] else 1440
-                if end > top:
-                    c.create_rectangle(x + 1, y0 + top * hh / 60, x + 8, y0 + end * hh / 60,
-                                       fill="#ef9a9a", outline="")
+                left = x + 1 + (k % 3) * 3
+                tag = f"h{k}"
+                c.create_rectangle(left, y0 + top * hh / 60, left + (8 if k == 0 else 3), y0 + end * hh / 60,
+                                   fill=("#ef9a9a", "#ce93d8", "#90caf9")[k % 3], outline="", tags=(tag,))
+                c.tag_bind(tag, "<Button-1>", lambda ev, i=r["hotel"]: self.select(("hotel", i)))
             draw_text(c, self.fonts, self.lang, date_p(d)[self.lang], x + 8, 3, dw, "s",
                       "#d32f2f" if d == g.day else "#222")
             lo, hi = d * 1440, (d + 1) * 1440
